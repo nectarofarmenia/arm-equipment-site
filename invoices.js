@@ -162,6 +162,7 @@ function vInvEditor(){
   <div class="row" style="margin-top:6px"><span class="muted">${it("total")}</span><b class="num" id="iTot" style="font-size:1.4rem">${fmt(invTotal(v))} ${t("amd")}</b></div><div class="shares" id="iSplit"></div>
   <h2>${it("status")}</h2><div class="filters" id="iSt">${["draft","manager","approved","accountant"].map(s=>`<button type="button" data-ist="${s}" aria-pressed="${(v.status||"draft")===s}">${it("i_"+s)}</button>`).join("")}</div>
   <label>${it("note")}<textarea id="iNote" rows="3">${esc(v.note||"")}</textarea></label>
+  ${v.thread_id?`<p style="margin:4px 0 0"><a class="btn sm" target="_blank" rel="noopener" href="https://mail.google.com/mail/u/?authuser=armequipment%40gmail.com#all/${encodeURIComponent(v.thread_id)}">✉ ${lang==="en"?"Open the original email (Gmail)":"Բացել բնօրինակ նամակը (Gmail)"}</a></p>`:""}
   <div class="row"><button class="btn pri">${t("save")}</button><button type="button" class="btn" id="iWord">${it("word")}</button><button type="button" class="btn" id="iSaveDir">📁 ${it("saveDir")}</button><button type="button" class="btn" data-send="manager">✉ ${it("toMgr")}</button><button type="button" class="btn" data-send="accountant">✉ ${it("toAcc")}</button><button type="button" class="btn" id="iCopy">${it("copyMail")}</button><span class="sp" style="flex:1"></span>${isNew?"":`<button type="button" class="btn danger" id="iDel">${it("del")}</button>`}</div>
   <div id="iConfirm"></div>${mailLog(v)}</form>`;
   return h;
