@@ -641,7 +641,7 @@ document.addEventListener("click",async e=>{
     else if(!done)toast(lang==="en"?"Nothing was changed (no permission?)":"Ոչինչ չփոխվեց (թույլտվության խնդիր)");
     else toast((lang==="en"?"Allocated: ":"Բաշխվեց՝ ")+done+" / "+ids.length);
     await refresh();return}
-  if(b.dataset.ig){const v=IS.inv.find(x=>String(x.id)===b.dataset.ig);if(!v)return;const on=!isG(v),shares=on?gShares():null;
+  if(b.dataset.ig){const v=IS.inv.find(x=>String(x.id)===b.dataset.ig);if(!v)return;const on=!isG(v),shares=on?gShares():[];   // [] = normal split (the column is NOT NULL)
     b.disabled=true;const {error}=await sb.from("invoices").update({shares,updated_at:new Date().toISOString()}).eq("id",v.id);b.disabled=false;
     if(error)return toast(t("errGeneric"));v.shares=shares;toast(on?(lang==="en"?"#"+v.num+" → G (tax only)":"#"+v.num+" → G (միայն հարկը)"):(lang==="en"?"#"+v.num+": normal split":"#"+v.num+"՝ սովորական բաշխում"));render();return}
   if(b.dataset.idel){const v=IS.inv.find(x=>String(x.id)===b.dataset.idel);if(!v)return;
