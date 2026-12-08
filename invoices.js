@@ -44,6 +44,7 @@ const UNALLOC_BY={"OSF Armenia":NO_EMMA,"Congress":NO_EMMA};
 const unallocTo=v=>UNALLOC_BY[cl(v)]||UNALLOC_TO;
 const sameSh=(a,b)=>JSON.stringify((a||[]).map(x=>[x.name,+x.pct]))===JSON.stringify((b||[]).map(x=>[x.name,+x.pct]));
 const needsAlloc=v=>(v.shares||[]).some(x=>x.name==="Չբաշխված")||(UNALLOC_BY[cl(v)]&&(monthOf(v)||"")<"2017"&&sameSh(v.shares,UNALLOC_TO));
+const AUTO_RX=/(automatic reply|auto[- ]?reply|out of (the )?office|business trip|on (annual )?leave|on vacation|be responded (to )?with (a )?delay|away (from the office )?until|will be back on|ավտոմատ պատասխան|գործուղման մեջ|արձակուրդում եմ)/i;
 function split(v){const tt=invTotal(v),o={};invShares(v).forEach(s=>o[s.name]=(o[s.name]||0)+Math.round(tt*s.pct/100));return o}
 function dayList(v){if(!v.start_date)return[];const out=[],a=new Date(v.start_date+"T12:00"),b=new Date((v.end_date||v.start_date)+"T12:00");for(let d=new Date(a);d<=b&&out.length<62;d.setDate(d.getDate()+1))out.push(isoD(d));return out}
 const monthOf=v=>v.month||(v.end_date||v.start_date||"").slice(0,7)||null;
@@ -312,7 +313,8 @@ function vMail(){
   h+=stepRow(3,it("st3"),s3?(r.status==="needs_review"?"warn":"ok"):(s2?"wait":""),
     s3?`${esc(dshort(r.manager_reply_at))}${r.reply_text?`<details><summary class="muted" style="cursor:pointer">${esc(r.reply_text.slice(0,90))}</summary><pre class="pre">${esc(r.reply_text)}</pre></details>`:""}${r.status==="needs_review"?`<div class="muted">${esc(it("r_needs_review"))}</div>`:""}`
       :(s2?`${it("waitDays")}: <b>${daysSince(r.manager_last_at||r.manager_sent_at)}</b> · ${it("fups")}: ${mFup}/${fm}${mFup<fm?" · "+nextF(r.manager_last_at||r.manager_sent_at,mFup):""}`:"—"),
-    s2&&!s3?wf("followup_manager","↻ "+it("remind"))+`<button class="btn sm" data-mrep="manager">${it("markReplied")}</button>`:"");
+    s2&&!s3?wf("followup_manager","↻ "+it("remind"))+`<button class="btn sm" data-mrep="manager">${it("markReplied")}</button>`:
+    (s3&&!s4&&AUTO_RX.test(r.reply_text||"")?`<span class="muted">⚠ ${lang==="en"?"This looks like an automatic (out-of-office) reply, not an answer":"Սա ավտոմատ (բացակայության) պատասխան է, ոչ թե Էմմայի պատասխանը"}</span><button class="btn sm pri" data-autoundo="1">↻ ${lang==="en"?"Not a reply — keep reminding":"Պատասխան չէ՝ շարունակել հիշեցումները"}</button>`:""));
   let mc=null;if(s3&&r.reply_text){mc=vMgrCheck(list,r);h+=stepRow("🔍",lang==="en"?"Check against the manager’s reply":"Ստուգում ըստ Էմմայի պատասխանի",mc.state,mc.body,mc.acts)}
   else if(badN)h+=stepRow("🔍",lang==="en"?"Incomplete invoices":"Կիսատ հաշիվներ","warn",`⚠ ${badN} ${lang==="en"?"invoice(s) have a line without name, price or qty":"հաշիվ ունի տող առանց անվան, գնի կամ քանակի"}`,`<button class="btn sm pri" data-mrepair="1">🛠 ${lang==="en"?"Repair":"Ուղղել ինքնաշխատ"}</button>`);
   const block=badN?`<span class="muted">⛔ ${lang==="en"?"Fix the incomplete invoices first":"Նախ ուղղիր կիսատ հաշիվները"}</span>`:"";
@@ -675,6 +677,9 @@ document.addEventListener("click",async e=>{
   if(b.dataset.mkeep){b.disabled=true;await applyMgr(b.dataset.mkeep,true);return}
   if(b.dataset.mchk){const tp=IS.tpl||{},c=tp.workflowClient||"Hilton",ids=IS.inv.filter(v=>cl(v)===c&&monthOf(v)===IS.mailYm&&v.checked===false).map(v=>v.id);
     if(ids.length){const {error}=await sb.from("invoices").update({checked:true,updated_at:new Date().toISOString()}).in("id",ids);if(error)return toast(t("errGeneric"))}toast(t("saved"));await refresh();return}
+  if(b.dataset.autoundo){const tp=IS.tpl||{},c=tp.workflowClient||"Hilton",ym=IS.mailYm,r=IS.runs.find(x=>x.client===c&&x.month===ym);if(!r)return;b.disabled=true;
+    const {error}=await sb.from("approval_runs").update({manager_reply_at:null,reply_text:null,status:"sent_to_manager"}).eq("id",r.id);if(error){b.disabled=false;return toast(t("errGeneric"))}
+    await sb.from("outbox").insert({kind:"workflow",to_addr:"-",subject:"followup_manager:"+c+":"+ym});toast(it("queued"));await refresh();return}
   if(b.dataset.mrep){const tp=IS.tpl||{},c=tp.workflowClient||"Hilton",ym=IS.mailYm,who=b.dataset.mrep,now=new Date().toISOString();
     const r=IS.runs.find(x=>x.client===c&&x.month===ym);if(!r)return;
     const upd=who==="manager"?{manager_reply_at:now}:{accountant_reply_at:now,status:"done"};

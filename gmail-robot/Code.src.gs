@@ -276,6 +276,17 @@ function sendToAccountant(client, ym, cfg, why) {
 }
 
 /* the manager's reply to the month-end email */
+/* out-of-office / auto replies are NOT answers: they must not stop the reminders or be read as approval */
+var AUTO_RE = /(automatic reply|auto[- ]?reply|autoreply|out of (the )?office|business trip|on (annual )?leave|on vacation|be responded (to )?with (a )?delay|away (from the office )?until|will be back on|limited access to (my )?e-?mail|ավտոմատ պատասխան|գործուղման մեջ|արձակուրդում եմ)/i;
+function isAutoReply(msg) {
+  try {
+    var h = function (n) { try { return String(msg.getHeader(n) || ''); } catch (e) { return ''; } };
+    var as = h('Auto-Submitted').toLowerCase();
+    if (as && as !== 'no') return true;
+    if (h('X-Autoreply') || h('X-Autorespond') || /auto_reply|oof/i.test(h('X-Auto-Response-Suppress') + ' ' + h('Precedence'))) return true;
+    return AUTO_RE.test(String(msg.getSubject() || '')) || AUTO_RE.test(replyText(msg).slice(0, 600));
+  } catch (e) { return false; }
+}
 function replyText(msg) {
   var lines = String(msg.getPlainBody() || '').split(/\r?\n/), out = [];
   for (var i = 0; i < lines.length; i++) {
@@ -308,6 +319,18 @@ function checkReplies(cfg) {
     }
     if (!news.length) return;
     P.setProperty(seenKey, String(news[news.length - 1].getDate().getTime()));
+    var autos = news.filter(isAutoReply);
+    news = news.filter(function (m) { return !isAutoReply(m); });
+    if (autos.length) {
+      var ak = 'AUTO_' + run.thread_id + '_' + autos[autos.length - 1].getId();
+      if (!P.getProperty(ak)) {
+        P.setProperty(ak, '1');
+        rpc('bot_run', { p: { client: run.client, month: run.month, log: 'Ավտոմատ պատասխան (բացակայություն)՝ ' + replyText(autos[autos.length - 1]).slice(0, 160) } });
+        notifyMe('Ավտոմատ պատասխան՝ ' + String(autos[autos.length - 1].getFrom()).replace(/<.*>/, '').trim() + ' — ' + run.client + ' ' + monthHy(run.month),
+          'Սա ավտոմատ պատասխան է, ոչ թե հաստատում։ Հիշեցումները կշարունակվեն սովորական կարգով։\n\n' + replyText(autos[autos.length - 1]));
+      }
+    }
+    if (!news.length) return;
 
     var after = stage === 'sent_to_accountant';      // already with the accountant → corrections still applied
     var invs = rpc('bot_invoices', { p: { client: run.client, month: run.month } }) || [];
@@ -622,6 +645,7 @@ function importRequests(cfg) {
     if (runThreads.indexOf(th.getId()) >= 0) return;
     var key = 'REQT_' + th.getId(), lastSeen = +(P.getProperty(key) || 0);
     var ext = th.getMessages().filter(function (m) {
+      if (isAutoReply(m)) return false;
       var f = String(m.getFrom()).toLowerCase();
       return f.indexOf(me) < 0 && domains.some(function (d) { return f.indexOf(d.toLowerCase()) >= 0; });
     });
