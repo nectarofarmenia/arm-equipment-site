@@ -319,7 +319,7 @@ function vMail(){
   else if(badN)h+=stepRow("🔍",lang==="en"?"Incomplete invoices":"Կիսատ հաշիվներ","warn",`⚠ ${badN} ${lang==="en"?"invoice(s) have a line without name, price or qty":"հաշիվ ունի տող առանց անվան, գնի կամ քանակի"}`,`<button class="btn sm pri" data-mrepair="1">🛠 ${lang==="en"?"Repair":"Ուղղել ինքնաշխատ"}</button>`);
   const block=badN?`<span class="muted">⛔ ${lang==="en"?"Fix the incomplete invoices first":"Նախ ուղղիր կիսատ հաշիվները"}</span>`:"";
   h+=stepRow(4,it("st4"),s4?"ok":(q("accountant")?"wait":""),s4?`${esc(dshort(r.accountant_sent_at))} → ${esc(tp.accountantEmail||"")}`:(q("accountant")?it("wfQ"):it("notYet")),
-    block||(s4?wf("accountant","↻ "+(lang==="en"?"Send all again":"Կրկին ուղարկել բոլորը")):(s2?wf("accountant","✉ "+it("sendNow"),s3?"pri":""):"")));
+    block||(s4?wf("accountant","↻ "+(lang==="en"?"Send all again":"Կրկին ուղարկել բոլորը")):(s2?wf("accountant","✉ "+it("sendNow"),mc&&mc.ready?"pri":""):"")));
   if(s4&&!badN){const ch=v=>v.updated_at&&new Date(v.updated_at)>new Date(r.accountant_sent_at);
     h+=stepRow("↻",lang==="en"?"Only corrected invoices → accountant":"Միայն ուղղված հաշիվները՝ հաշվապահին","",`<span class="muted">${lang==="en"?"Same email thread. Ticked: changed after the last email.":"Նույն նամակաշղթայով։ Նշված են վերջին նամակից հետո փոխվածները։"}</span><div class="row" style="flex-wrap:wrap;gap:12px;margin-top:8px">${list.map(v=>`<label style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;width:auto;margin:0;padding:6px 10px;border:1px solid var(--line,#d5dce7);border-radius:10px;cursor:pointer"><input type="checkbox" style="width:auto;margin:0" class="corrPick" value="${esc(v.num)}"${ch(v)?" checked":""}>#${esc(v.num)} <span class="muted num">${fmt(invTotal(v))}</span></label>`).join("")}</div>`,
       `<button class="btn sm pri" data-wfcorr="${esc(c)}:${ym}">✉ ${lang==="en"?"Send selected":"Ուղարկել ընտրվածները"}</button>`)}
@@ -419,16 +419,17 @@ function vMgrCheck(list,r){
   const en=lang==="en",L=(hy,e2)=>en?e2:hy,{res,unknown}=checkVsMgr(list,r.reply_text||"",r.manager_reply_at);
   const diff=res.filter(x=>x.state==="diff"),unc=list.filter(v=>v.checked===false);
   const bad=list.map(v=>({v,iss:invIssues(v)})).filter(x=>x.iss.length);
-  const ready=!diff.length&&!unknown.length&&!unc.length&&!bad.length;
+  const auto=AUTO_RX.test(r.reply_text||""),none=res.filter(x=>x.state==="none");   // nothing approved unless she actually confirmed each invoice
+  const ready=!auto&&!none.length&&!diff.length&&!unknown.length&&!unc.length&&!bad.length;
   const nm=l=>esc(String(l.name).split(/ (?=[Ա-Ֆա-ֆ])/)[0]);
   let b=`<div class="chkv ${ready?"ok":"warn"}">${ready?"✓ "+L("Բոլոր հաշիվները համաձայնեցված են Էմմայի պատասխանի հետ։ Պատրաստ է Հասմիկին ուղարկելու։","All invoices are agreed with the manager’s reply. Ready to send to the accountant.")
-    :"⚠ "+[diff.length?diff.length+" "+L("հաշիվ չի համընկնում Էմմայի հետ","invoice(s) differ from the manager’s reply"):"",unc.length?unc.length+" "+L("հաշիվ դեռ չստուգված է","invoice(s) still unchecked"):"",bad.length?bad.length+" "+L("հաշիվ կիսատ է (տող առանց անվան, գնի կամ քանակի)","invoice(s) incomplete (a line without name, price or qty)"):"",unknown.length?L("Էմման նշել է հաշիվ, որը չունենք՝ ","Manager mentions invoice(s) we don’t have: ")+unknown.map(n=>"#"+n).join(", "):""].filter(Boolean).join(" · ")}</div>`;
+    :"⚠ "+[auto?L("Սա ավտոմատ պատասխան է․ Էմման ոչինչ չի հաստատել","This is an automatic reply: the manager approved nothing"):"",!auto&&none.length?none.length+" "+L("հաշիվ Էմման չի հաստատել","invoice(s) not approved by the manager"):"",diff.length?diff.length+" "+L("հաշիվ չի համընկնում Էմմայի հետ","invoice(s) differ from the manager’s reply"):"",unc.length?unc.length+" "+L("հաշիվ դեռ չստուգված է","invoice(s) still unchecked"):"",bad.length?bad.length+" "+L("հաշիվ կիսատ է (տող առանց անվան, գնի կամ քանակի)","invoice(s) incomplete (a line without name, price or qty)"):"",unknown.length?L("Էմման նշել է հաշիվ, որը չունենք՝ ","Manager mentions invoice(s) we don’t have: ")+unknown.map(n=>"#"+n).join(", "):""].filter(Boolean).join(" · ")}</div>`;
   if(bad.length)b+=`<div class="chkl">${bad.map(({v,iss})=>`<div class="chki diff"><div class="chkh"><button class="lnk" data-inv="${v.id}">#${esc(v.num)}</button><span class="pill ist-manager">✗ ${L("կիսատ","incomplete")}</span></div><div class="chkd">${iss.map(i=>`<div class="bad">✗ ${esc(i.msg)}</div>`).join("")}</div></div>`).join("")}</div>`;
   b+=`<div class="chkl">`;
   res.forEach(x=>{const v=x.v;
     const st=x.state==="ok"?`<span class="pill ist-accountant">✓ ${x.how==="keep"?L("հաստատված մերը","ours confirmed"):x.how==="fix"?L("փոխված ըստ Էմմայի","changed to manager’s"):x.conf&&x.mgr==null?L("հաստատված","confirmed"):L("համընկնում է","matches")}</span>`
       :x.state==="diff"?`<span class="pill ist-manager">✗ ${L("տարբեր է","differs")} (${x.mgr>x.our?"+":""}${fmt(x.mgr-x.our)})</span>`
-      :`<span class="muted">${L("Էմման չի նշել","not mentioned")}</span>`;
+      :`<span class="pill ist-manager">⏳ ${L("Էմման չի հաստատել","not approved yet")}</span>`;
     b+=`<div class="chki ${x.state}"><div class="chkh"><button class="lnk" data-inv="${v.id}">#${esc(v.num)}</button>${v.checked===false?`<span title="${esc(it("unchecked"))}">⚠</span>`:""}<span class="muted">${L("մերը","ours")} <b class="num">${fmt(x.our)}</b></span><span class="muted">${L("Էմմա","manager")} <b class="num">${x.mgr!=null?fmt(x.mgr):"—"}</b></span>${st}</div>`;
     if(x.state!=="diff"){b+=`</div>`;return}
     const nl=mgrLines(x),nt=nl.reduce((a,l)=>a+l.price*l.qty,0);
