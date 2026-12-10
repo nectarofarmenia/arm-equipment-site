@@ -679,7 +679,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.mchk){const tp=IS.tpl||{},c=tp.workflowClient||"Hilton",ids=IS.inv.filter(v=>cl(v)===c&&monthOf(v)===IS.mailYm&&v.checked===false).map(v=>v.id);
     if(ids.length){const {error}=await sb.from("invoices").update({checked:true,updated_at:new Date().toISOString()}).in("id",ids);if(error)return toast(t("errGeneric"))}toast(t("saved"));await refresh();return}
   if(b.dataset.autoundo){const tp=IS.tpl||{},c=tp.workflowClient||"Hilton",ym=IS.mailYm,r=IS.runs.find(x=>x.client===c&&x.month===ym);if(!r)return;b.disabled=true;
-    const {error}=await sb.from("approval_runs").update({manager_reply_at:null,reply_text:null,status:"sent_to_manager"}).eq("id",r.id);if(error){b.disabled=false;return toast(t("errGeneric"))}
+    const {error}=await sb.from("approval_runs").update({manager_reply_at:null,reply_text:"",status:"sent_to_manager"}).eq("id",r.id);if(error){b.disabled=false;return toast(t("errGeneric"))}
     await sb.from("outbox").insert({kind:"workflow",to_addr:"-",subject:"followup_manager:"+c+":"+ym});toast(it("queued"));await refresh();return}
   if(b.dataset.mrep){const tp=IS.tpl||{},c=tp.workflowClient||"Hilton",ym=IS.mailYm,who=b.dataset.mrep,now=new Date().toISOString();
     const r=IS.runs.find(x=>x.client===c&&x.month===ym);if(!r)return;
