@@ -350,8 +350,9 @@ function checkReplies(cfg) {
           p.gmail_id = msg.getId() + '/' + a.getName();
           p.note = 'ղեկավարի ուղղում (ֆայլ), ' + Utilities.formatDate(msg.getDate(), TZ, 'dd.MM.yyyy');
           p.quiet = 'yes'; p.force = 'yes';
+          var old0 = invs.filter(function (x) { return +x.num === +p.num; })[0];
           var r = rpc('bot_add_invoice', { p: p });
-          if (r === 'updated' || r === 'added') { updated.push('#' + p.num + ' → ' + fmt(invTotal(p)) + ' դր.'); changedNums[p.num] = 1; }
+          if (r === 'updated' || r === 'added') { updated.push('#' + p.num + (old0 ? ': ' + fmt(invTotal(old0)) + ' → ' : ' → ') + fmt(invTotal(p)) + ' դր.'); changedNums[p.num] = 1; }
         } catch (e) { Logger.log(a.getName() + ': ' + e); }
       });
       // 2) corrections written in the text ("Invoice 003: 20 headphones instead of 30", "remove the clip microphone"…)
@@ -364,7 +365,7 @@ function checkReplies(cfg) {
                     gmail_id: msg.getId() + '/text/' + v.num, quiet: 'yes', force: 'yes',
                     note: 'ղեկավարի ուղղում (նամակ), ' + Utilities.formatDate(msg.getDate(), TZ, 'dd.MM.yyyy') + ': ' + c.what.join('; ') };
           var r = rpc('bot_add_invoice', { p: p });
-          if (r === 'updated') { updated.push('#' + v.num + ' (' + c.what.join(', ') + ') → ' + fmt(invTotal(p)) + ' դր.'); changedNums[v.num] = 1; }
+          if (r === 'updated') { updated.push('#' + v.num + ' (' + c.what.join(', ') + '): ' + fmt(invTotal(v)) + ' → ' + fmt(invTotal(p)) + ' դր.'); changedNums[v.num] = 1; }
         });
         unclear = unclear.concat(tc.unclear);
       }
@@ -377,18 +378,19 @@ function checkReplies(cfg) {
     if (after) {          // corrections after the accountant already got the invoices → send her the corrected ones
       var nums = Object.keys(changedNums);
       rpc('bot_run', { p: { client: run.client, month: run.month, reply_text: text, log: 'Ղեկավարի ուշ ուղղում' + (nums.length ? ' (' + nums.map(function (n) { return '#' + n; }).join(', ') + ')' : '') } });
-      if (nums.length) sendCorrectionToAccountant(run, nums, cfg);
-      notifyMe((nums.length ? 'Ուղղված հաշիվները կրկին ուղարկվեցին հաշվապահին' : 'Ղեկավարը նորից գրել է') + ' — ' + run.client + ' ' + monthHy(run.month),
-        summary + (unclear.length ? '\n\nՉհասկացված մասը ուղղեք կայքում և սեղմեք «Միայն այս հաշիվը՝ հաշվապահին»։' : ''));
+      // Armen's rule (2026-12-12): a change by the manager is never sent to the accountant without his confirmation
+      notifyMe((nums.length ? 'Հաստատեք՝ ' + (tp.managerName || 'ղեկավարը') + '-ը փոխել է ' + nums.length + ' հաշիվ' : 'Ղեկավարը նորից գրել է') + ' — ' + run.client + ' ' + monthHy(run.month),
+        summary + '\n\nՀաշվապահին ՈՉԻՆՉ չեմ ուղարկել։ Ստուգեք փոփոխությունները կայքում (Նամակագրություն → ' + monthHy(run.month) + ')։ Եթե ճիշտ են՝ սեղմեք «Միայն ուղղված հաշիվները՝ հաշվապահին», եթե ոչ՝ ուղղեք հաշիվը։\nhttps://www.arm-equipment.com/portal');
       return;
     }
-    var ok = (approved || updated.length) && !unclear.length && !(asksChange && !updated.length);
+    // only a plain approval with no changes may go to the accountant by itself; any change waits for Armen (2026-12-12)
+    var ok = approved && !updated.length && !unclear.length && !asksChange;
     if (ok && tp.accountantAuto !== false) {
       rpc('bot_run', { p: { client: run.client, month: run.month, status: 'sent_to_manager', reply_text: text, manager_reply_at: replyAt, log: 'Ղեկավարը հաստատեց' + (updated.length ? ', ուղղումներ՝ ' + updated.join('; ') : '') } });
       sendToAccountant(run.client, run.month, cfg, 'Ղեկավարը հաստատեց։ ' + summary);
     } else {
       rpc('bot_run', { p: { client: run.client, month: run.month, status: 'needs_review', reply_text: text, manager_reply_at: replyAt, log: 'Ղեկավարի պատասխանը պետք է դիտել' + (updated.length ? ' (մասամբ ուղղված՝ ' + updated.join('; ') + ')' : '') } });
-      notifyMe('Պետք է նայել՝ ' + (tp.managerName || 'ղեկավարը') + '-ը պատասխանել է — ' + run.client + ' ' + monthHy(run.month),
+      notifyMe((updated.length ? 'Հաստատեք՝ ' + (tp.managerName || 'ղեկավարը') + '-ը փոխել է ' + updated.length + ' հաշիվ' : 'Պետք է նայել՝ ' + (tp.managerName || 'ղեկավարը') + '-ը պատասխանել է') + ' — ' + run.client + ' ' + monthHy(run.month),
         summary + '\n\nՀաշիվները դեռ չեմ ուղարկել հաշվապահին։ Ստուգեք կայքում (Նամակագրություն), ուղղեք մնացածը և սեղմեք «Ամսվա բոլոր հաշիվները՝ հաշվապահին»։\nhttps://www.arm-equipment.com/portal');
     }
   });
