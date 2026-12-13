@@ -149,10 +149,10 @@ function vInvoices(){
   h+=`<div class="filters mfil"><button data-im="0" aria-pressed="${!sel.length}">${it("allMonths")}</button>${MONTHS[lang].map((nm,i)=>{const n=mcount(i+1);return `<button data-im="${i+1}" aria-pressed="${sel.includes(i+1)}" ${n?"":'class="mz"'}>${esc(nm)}${n?` <span class="mc">${n}</span>`:""}</button>`}).join("")}</div>`;
   const list=sel.length?yearList.filter(v=>sel.includes(+String(monthOf(v)).slice(5,7))):yearList;
   if(!list.length)return h+`<div class="empty">${it("noInvYear")}</div>`;
-  const a=agg(list);h+=`<div class="row" style="margin:6px 0 4px"><b class="num" style="font-size:1.6rem">${fmt(a._total)} ${t("amd")}</b><span class="muted">${list.length} ${it("nInv")}</span></div>`+shareCards(a);
+  const a=agg(list);h+=`<div class="row" style="margin:6px 0 4px"><b class="num" style="font-size:1.6rem">${fmt(a._total)} ${t("amd")}</b><span class="muted">${list.length} ${it("nInv")}</span>${gSplit(list)}</div>`+shareCards(a);
   // inside a month: by invoice number, #001 at the top; a deleted number stays as an empty slot (the next new invoice takes it)
   const g={};[...list].sort(byNum).forEach(v=>{const k=monthOf(v);(g[k]=g[k]||[]).push(v)});
-  return h+Object.keys(g).sort((a,b)=>b.localeCompare(a)).map(k=>`<h2>📁 ${esc(monthLabel(k))} · <span class="num">${fmt(agg(g[k])._total)}</span> ${t("amd")}</h2>${wfBar(IS.client,k)}<div class="list">${withGaps(g[k])}</div>`).join("");
+  return h+Object.keys(g).sort((a,b)=>b.localeCompare(a)).map(k=>`<h2>📁 ${esc(monthLabel(k))} · <span class="num">${fmt(agg(g[k])._total)}</span> ${t("amd")}${gSplit(g[k],1)}</h2>${wfBar(IS.client,k)}<div class="list">${withGaps(g[k])}</div>`).join("");
 }
 function lineRow(l){return `<div class="iline"><label class="ln">${it("line")}<span class="combo"><input class="lName" data-combo="eq" autocomplete="off" value="${esc(l.name||"")}"><button type="button" class="cbtn" tabindex="-1" aria-label="${lang==="en"?"Show list":"Ցույց տալ ցանկը"}">▾</button></span></label><label>${t("price")}<input class="lPrice" type="number" min="0" inputmode="numeric" value="${l.price??""}"></label><label>${t("qty")}<input class="lQty" type="number" min="0" inputmode="numeric" value="${l.qty??1}"></label><span class="lt num">${fmt((+l.price||0)*(+l.qty||0))}</span><button type="button" class="btn sm danger lX" aria-label="${it("del")}">✕</button></div>`}
 function vInvEditor(){
@@ -270,6 +270,10 @@ function wordHtml(v){const tp=IS.tpl||{},dt2=dateText(v);
 function mailText(v){return `Հաշիվ #${v.num}\n${dateText(v)}\n\n`+v.lines.map(l=>`${l.name} — ${fmt(l.price)} × ${l.qty} = ${fmt(l.price*l.qty)} դր.`).join("\n")+`\n\nԸնդ. ${fmt(invTotal(v))} դր.\n\n${(IS.tpl||{}).signer||""}`}
 // the first free number of the month: a deleted invoice's number is reused by the next new invoice (Armen 2026-12-13)
 function nextNum(c,ym){ym=ym||todayIso.slice(0,7);const used=new Set(IS.inv.filter(v=>(!c||cl(v)===c)&&monthOf(v)===ym).map(v=>parseInt(String(v.num).replace(/\D/g,""))||0));let n=1;while(used.has(n))n++;return String(n).padStart(3,"0")}
+// total split into our invoices and Gohar's (G) ones, so the month can be checked against the accountant email (Armen 2026-12-13)
+function gSplit(l,small){const G=l.filter(isG);if(!G.length)return "";const tot=v=>invTotal(v);const gs=G.reduce((x,v)=>x+tot(v),0),os=l.filter(v=>!isG(v)).reduce((x,v)=>x+tot(v),0);
+  const st=small?'font-size:.8rem;font-weight:600':'font-size:.95rem';
+  return `<span class="gsplit" style="${st}"><span class="gs-o">${lang==="en"?"Ours":"Մերը"} <b class="num">${fmt(os)}</b> <span class="muted">(${l.length-G.length})</span></span><span class="gs-g">G ${lang==="en"?"(Gohar)":"(Գոհար)"} <b class="num">${fmt(gs)}</b> <span class="muted">(${G.length})</span></span></span>`}
 function numOf(v){return parseInt(String(v.num).replace(/\D/g,""))||0}
 function byNum(a,b){return numOf(a)-numOf(b)||String(a.num).localeCompare(String(b.num),undefined,{numeric:true})||(a.start_date||"").localeCompare(b.start_date||"")}
 function withGaps(l){let out="",prev=0;l.forEach(v=>{const n=numOf(v);for(let k=prev+1;k<n&&k-prev<50;k++)out+=`<div class="ifree" role="note"><b class="num">#${String(k).padStart(3,"0")}</b><span>${lang==="en"?"Free number — the next new invoice of this month gets it":"Ազատ համար — ամսվա հաջորդ նոր հաշիվը կստանա այս համարը"}</span></div>`;if(n)prev=Math.max(prev,n);out+=invCard(v,1)});return out}
