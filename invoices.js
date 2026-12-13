@@ -298,6 +298,19 @@ const daysSince=x=>x?Math.floor((Date.now()-new Date(x))/864e5):0;
 const dd2=d=>pad(d.getDate())+"."+pad(d.getMonth()+1)+"."+d.getFullYear();
 const dshort=x=>{if(!x)return"";const d=new Date(x);return dd2(d)+" "+pad(d.getHours())+":"+pad(d.getMinutes())};
 function stepRow(n,title,state,body,actions){return `<li class="wstep ${state}"><span class="dot">${state==="ok"?"✓":n}</span><div class="sb"><strong class="stt">${esc(title)}</strong><div>${body}</div>${actions?`<div class="row" style="margin-top:8px">${actions}</div>`:""}</div></li>`}
+// year + month chips on the correspondence page: which month the mail is about and what is still to do (Armen 2026-12-13)
+function mailMonths(c,ym){const y=+ym.slice(0,4),last=Math.max(new Date().getFullYear(),...IS.inv.filter(v=>cl(v)===c).map(v=>+(monthOf(v)||"0").slice(0,4))),yo=[];for(let k=last;k>=FIRST_YEAR;k--)yo.push(k);
+  const L=(hy,en)=>lang==="en"?en:hy;
+  const st=m=>{const k=y+"-"+pad(m),l=IS.inv.filter(v=>cl(v)===c&&monthOf(v)===k),r=IS.runs.find(x=>x.client===c&&x.month===k);
+    if(!l.length&&!r)return {n:0};
+    if(l.some(v=>v.checked===false))return {n:l.length,ic:"❗",cls:"todo",tip:L("Կան չստուգված հաշիվներ","Unchecked invoices")};
+    if(!r)return {n:l.length,ic:"✉",cls:"todo",tip:L("Դեռ չի ուղարկվել Էմմային","Not sent to the manager yet")};
+    if(r.status==="needs_review")return {n:l.length,ic:"❗",cls:"todo",tip:it("r_needs_review")};
+    if(r.status==="sent_to_manager")return {n:l.length,ic:"⏳",cls:"wait",tip:it("r_sent_to_manager")};
+    return {n:l.length,ic:"✓",cls:"ok",tip:it("r_"+r.status)}};
+  let h=`<div class="row" style="margin:4px 0 8px"><label class="ysel">${it("year")}<select id="mySel">${yo.map(k=>`<option value="${k}" ${k===y?"selected":""}>${k}</option>`).join("")}</select></label><span class="muted" style="font-size:.85rem">✓ ${L("ուղարկված է հաշվապահին","sent to the accountant")} · ⏳ ${L("սպասում ենք Էմմային","waiting for the manager")} · ❗/✉ ${L("անելու բան կա","something to do")}</span></div>`;
+  h+=`<div class="filters mfil mmon">${MONTHS[lang].map((nm,i)=>{const s0=st(i+1),k=y+"-"+pad(i+1);return `<button data-mym="${k}" aria-pressed="${k===ym}" class="${s0.n?"":"mz"} ${s0.cls?"ms-"+s0.cls:""}" ${s0.tip?`title="${esc(s0.tip)}"`:""}>${esc(nm)}${s0.n?` <span class="mc">${s0.n}</span>`:""}${s0.ic?` <span class="msi" aria-label="${esc(s0.tip)}">${s0.ic}</span>`:""}</button>`}).join("")}</div>`;
+  return h}
 function vMail(){
   const tp=IS.tpl||{},c=tp.workflowClient||"Hilton",ym=IS.mailYm||(IS.mailYm=todayIso.slice(0,7));
   const list=IS.inv.filter(v=>cl(v)===c&&monthOf(v)===ym).sort(byNum);
@@ -307,7 +320,8 @@ function vMail(){
   const lastDay=new Date(+ym.slice(0,4),+ym.slice(5,7),0);
   const wf=(k,label,cls)=>`<button class="btn sm ${cls||""}" data-wf="${k}:${esc(c)}:${ym}">${label}</button>`;
   let h=`<div class="row" style="margin-bottom:10px"><button class="btn sm" id="mPrev" aria-label="‹">‹</button><h1 style="margin:0;min-width:200px;text-align:center">${esc(c)} · ${esc(monthLabel(ym))}</h1><button class="btn sm" id="mNext" aria-label="›">›</button></div>`;
-  h+=`<div class="row" style="margin:6px 0 4px"><b class="num" style="font-size:1.8rem">${fmt(a._total)} ${t("amd")}</b><span class="muted">${list.length} ${it("nInv")}</span></div>`+shareCards(a);
+  h+=mailMonths(c,ym);
+  h+=`<div class="row" style="margin:6px 0 4px"><b class="num" style="font-size:1.8rem">${fmt(a._total)} ${t("amd")}</b><span class="muted">${list.length} ${it("nInv")}</span>${gSplit(list)}</div>`+shareCards(a);
   if(unc.length)h+=`<p class="msg err">⚠ ${unc.length} ${it("uncheckedN")}</p>`;
   // stages
   const s2=r&&r.manager_sent_at, s3=r&&r.manager_reply_at, s4=r&&r.accountant_sent_at, s5=r&&r.accountant_reply_at;
@@ -723,6 +737,7 @@ document.addEventListener("click",async e=>{
   if(b.classList.contains("shX")){b.closest(".shr").remove();updSum();return}
 });
 document.addEventListener("change",e=>{if(e.target.id==="ySel"){IS.iyear=+e.target.value;render()}
+  if(e.target.id==="mySel"){IS.mailYm=e.target.value+"-"+(IS.mailYm||todayIso).slice(5,7);render();return}
   if(e.target.classList.contains("pauto")){e.target.checked=true;toast(lang==="en"?"Paid by a recorded transfer — delete the transfer below to undo":"Վճարված է գրանցված փոխանցումով։ Հանելու համար ջնջիր փոխանցումը ներքևում։");return}
   if(e.target.classList.contains("pchk"))setTick(e.target.dataset.ym,e.target.dataset.n,e.target.checked)});
 document.addEventListener("input",e=>{
