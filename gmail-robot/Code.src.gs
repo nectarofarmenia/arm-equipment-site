@@ -299,6 +299,11 @@ function replyText(msg) {
 }
 function checkReplies(cfg) {
   var me = myEmail();
+  // An email from the manager OUTSIDE a month's own thread belongs only to the newest month of that client that is still
+  // waiting for her answer — never to a month already sent to the accountant (bug 2026-12-13: her November answer
+  // «Invoice 001: confirmed – 74200…» was read as a correction of the October invoices with the same numbers).
+  var waitRun = {};
+  (cfg.runs || []).forEach(function (r) { if (r.thread_id && (r.status === 'sent_to_manager' || r.status === 'needs_review') && (!waitRun[r.client] || r.month > waitRun[r.client].month)) waitRun[r.client] = r; });
   (cfg.runs || []).forEach(function (run) {
     if (!run.thread_id) return;
     var stage = run.status;                       // sent_to_manager | needs_review | sent_to_accountant
@@ -307,10 +312,11 @@ function checkReplies(cfg) {
     var news = th ? th.getMessages().filter(function (m) { return m.getDate().getTime() > seen && String(m.getFrom()).toLowerCase().indexOf(me) < 0; }) : [];
     // the manager may also answer with a NEW email (not a reply) — e.g. corrected invoices attached
     var mgr = String((cfg.tpl || {}).managerEmail || '').toLowerCase().trim();
-    if (mgr) {
+    if (mgr && waitRun[run.client] === run) {
       var since = Utilities.formatDate(new Date(seen - 24 * 3600 * 1000), TZ, 'yyyy/MM/dd');
       GmailApp.search('from:' + mgr + ' after:' + since, 0, 20).forEach(function (t2) {
         if (t2.getId() === run.thread_id || t2.getId() === run.accountant_thread_id) return;
+        if ((cfg.runs || []).some(function (r2) { return r2 !== run && (t2.getId() === r2.thread_id || t2.getId() === r2.accountant_thread_id); })) return; // another month's thread
         t2.getMessages().forEach(function (m) {
           if (m.getDate().getTime() > seen && String(m.getFrom()).toLowerCase().indexOf(mgr) >= 0) news.push(m);
         });
