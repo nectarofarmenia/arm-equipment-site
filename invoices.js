@@ -150,8 +150,9 @@ function vInvoices(){
   const list=sel.length?yearList.filter(v=>sel.includes(+String(monthOf(v)).slice(5,7))):yearList;
   if(!list.length)return h+`<div class="empty">${it("noInvYear")}</div>`;
   const a=agg(list);h+=`<div class="row" style="margin:6px 0 4px"><b class="num" style="font-size:1.6rem">${fmt(a._total)} ${t("amd")}</b><span class="muted">${list.length} ${it("nInv")}</span></div>`+shareCards(a);
-  const g={};[...list].sort((a,b)=>(b.start_date||"0").localeCompare(a.start_date||"0")||String(b.num).localeCompare(String(a.num),undefined,{numeric:true})).forEach(v=>{const k=monthOf(v);(g[k]=g[k]||[]).push(v)});
-  return h+Object.keys(g).sort((a,b)=>b.localeCompare(a)).map(k=>`<h2>📁 ${esc(monthLabel(k))} · <span class="num">${fmt(agg(g[k])._total)}</span> ${t("amd")}</h2>${wfBar(IS.client,k)}<div class="list">${g[k].map(v=>invCard(v,1)).join("")}</div>`).join("");
+  // inside a month: by invoice number, #001 at the top; a deleted number stays as an empty slot (the next new invoice takes it)
+  const g={};[...list].sort(byNum).forEach(v=>{const k=monthOf(v);(g[k]=g[k]||[]).push(v)});
+  return h+Object.keys(g).sort((a,b)=>b.localeCompare(a)).map(k=>`<h2>📁 ${esc(monthLabel(k))} · <span class="num">${fmt(agg(g[k])._total)}</span> ${t("amd")}</h2>${wfBar(IS.client,k)}<div class="list">${withGaps(g[k])}</div>`).join("");
 }
 function lineRow(l){return `<div class="iline"><label class="ln">${it("line")}<span class="combo"><input class="lName" data-combo="eq" autocomplete="off" value="${esc(l.name||"")}"><button type="button" class="cbtn" tabindex="-1" aria-label="${lang==="en"?"Show list":"Ցույց տալ ցանկը"}">▾</button></span></label><label>${t("price")}<input class="lPrice" type="number" min="0" inputmode="numeric" value="${l.price??""}"></label><label>${t("qty")}<input class="lQty" type="number" min="0" inputmode="numeric" value="${l.qty??1}"></label><span class="lt num">${fmt((+l.price||0)*(+l.qty||0))}</span><button type="button" class="btn sm danger lX" aria-label="${it("del")}">✕</button></div>`}
 function vInvEditor(){
@@ -267,7 +268,11 @@ function wordHtml(v){const tp=IS.tpl||{},dt2=dateText(v);
   const rows=v.lines.map(l=>`<tr><td>${esc(l.name).replace(/ \/ /g,"<br>")}</td><td align=center>${fmt(l.price)}</td><td align=center>${l.qty}</td><td align=center>${esc(dt2)}</td><td align=center>${fmt(l.price*l.qty)}</td></tr>`).join("");
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Հաշիվ ${esc(v.num)}</title><style>body{font-family:"Sylfaen","Arial",sans-serif;font-size:12pt}td,th{border:1px solid #000;padding:6pt}table{border-collapse:collapse;width:100%}th{font-style:italic}</style></head><body><p align=center style="font-size:20pt">Հաշիվ # ${esc(v.num)}</p><p>${esc(tp.client||"").replace(/\n/g,"<br>")}</p><table><tr><th>Անուն</th><th>Գին</th><th>Հատ</th><th>Ամսաթիվ</th><th>Ընդ.</th></tr>${rows}<tr><td colspan=3 align=center><b>Ընդ. ${fmt(invTotal(v))} դր.</b></td><td colspan=2 style="border:0"></td></tr></table><br><br><p>______________________________<br>${esc(tp.signer||"")}</p></body></html>`}
 function mailText(v){return `Հաշիվ #${v.num}\n${dateText(v)}\n\n`+v.lines.map(l=>`${l.name} — ${fmt(l.price)} × ${l.qty} = ${fmt(l.price*l.qty)} դր.`).join("\n")+`\n\nԸնդ. ${fmt(invTotal(v))} դր.\n\n${(IS.tpl||{}).signer||""}`}
-function nextNum(c,ym){ym=ym||todayIso.slice(0,7);const l=IS.inv.filter(v=>(!c||cl(v)===c)&&monthOf(v)===ym);return String(Math.max(0,...l.map(v=>parseInt(v.num)||0))+1).padStart(3,"0")}
+// the first free number of the month: a deleted invoice's number is reused by the next new invoice (Armen 2026-12-13)
+function nextNum(c,ym){ym=ym||todayIso.slice(0,7);const used=new Set(IS.inv.filter(v=>(!c||cl(v)===c)&&monthOf(v)===ym).map(v=>parseInt(String(v.num).replace(/\D/g,""))||0));let n=1;while(used.has(n))n++;return String(n).padStart(3,"0")}
+function numOf(v){return parseInt(String(v.num).replace(/\D/g,""))||0}
+function byNum(a,b){return numOf(a)-numOf(b)||String(a.num).localeCompare(String(b.num),undefined,{numeric:true})||(a.start_date||"").localeCompare(b.start_date||"")}
+function withGaps(l){let out="",prev=0;l.forEach(v=>{const n=numOf(v);for(let k=prev+1;k<n&&k-prev<50;k++)out+=`<div class="ifree" role="note"><b class="num">#${String(k).padStart(3,"0")}</b><span>${lang==="en"?"Free number — the next new invoice of this month gets it":"Ազատ համար — ամսվա հաջորդ նոր հաշիվը կստանա այս համարը"}</span></div>`;if(n)prev=Math.max(prev,n);out+=invCard(v,1)});return out}
 function openInvoice(v){IS.edit=JSON.parse(JSON.stringify(v));IS.confirmDel=false;S.tab="invoices";render();invTotals();scrollTo(0,0)}
 
 async function storeInv(v){
@@ -291,7 +296,7 @@ const dshort=x=>{if(!x)return"";const d=new Date(x);return dd2(d)+" "+pad(d.getH
 function stepRow(n,title,state,body,actions){return `<li class="wstep ${state}"><span class="dot">${state==="ok"?"✓":n}</span><div class="sb"><strong class="stt">${esc(title)}</strong><div>${body}</div>${actions?`<div class="row" style="margin-top:8px">${actions}</div>`:""}</div></li>`}
 function vMail(){
   const tp=IS.tpl||{},c=tp.workflowClient||"Hilton",ym=IS.mailYm||(IS.mailYm=todayIso.slice(0,7));
-  const list=IS.inv.filter(v=>cl(v)===c&&monthOf(v)===ym).sort((a,b)=>(a.start_date||"").localeCompare(b.start_date||"")||String(a.num).localeCompare(String(b.num),undefined,{numeric:true}));
+  const list=IS.inv.filter(v=>cl(v)===c&&monthOf(v)===ym).sort(byNum);
   const a=agg(list),unc=list.filter(v=>v.checked===false),r=IS.runs.find(x=>x.client===c&&x.month===ym)||null;
   const q=k=>IS.outbox.some(o=>o.kind==="workflow"&&o.status==="queued"&&o.subject===k+":"+c+":"+ym);
   const fd=+(tp.followupDays||5),fm=+(tp.followupMax??6);
