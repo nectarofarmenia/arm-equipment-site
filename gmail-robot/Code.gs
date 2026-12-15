@@ -63,6 +63,27 @@ function notifyMe(subject, text) {
   var cfg = rpc('bot_settings');
   if (cfg.notifyTo) GmailApp.sendEmail(cfg.notifyTo, subject, text, { name: SENDER_NAME });
 }
+/* Armen 2026-12-15: «երբ ուղարկի, ինձ գրի որ ուղարկել է». Every email to the accountant goes with a hidden copy (Bcc) to the
+   owner's own address (portal → Email settings → «Հաշվապահին ուղարկելու պատճենը»), plus a short note there. */
+function ownerTo(cfg) { cfg = cfg || {}; return String(cfg.ownerTo || '').split(/[\s,;]+/).filter(String).join(','); }
+function notifyOwner(cfg, subject, text) {
+  var to = ownerTo(cfg) || cfg.notifyTo;
+  if (to) GmailApp.sendEmail(to, subject, text, { name: SENDER_NAME });
+  if (cfg.notifyTo && to !== cfg.notifyTo) GmailApp.sendEmail(cfg.notifyTo, subject, text, { name: SENDER_NAME });
+}
+/* a returned email (bounce) → the owner is told at once, with who did not get it */
+function checkBounces(cfg) {
+  var tp = cfg.tpl || {}, watch = [tp.accountantEmail, tp.managerEmail].join(',').toLowerCase().split(/[\s,;]+/).filter(String);
+  GmailApp.search('newer_than:3d (from:mailer-daemon OR from:postmaster OR subject:"Delivery Status Notification" OR subject:Undeliverable OR subject:"Mail delivery failed")', 0, 20).forEach(function (th) {
+    th.getMessages().forEach(function (m) {
+      var key = 'BNC_' + m.getId(); if (P.getProperty(key)) return;
+      var body = (m.getPlainBody() || '').toLowerCase(); var who = watch.filter(function (e) { return body.indexOf(e) >= 0; });
+      P.setProperty(key, '1'); if (!who.length) return;
+      notifyOwner(cfg, '❗ Նամակը չի հասել — ' + who.join(', '), 'Gmail-ը հետ է վերադարձրել նամակը (' + m.getSubject() + ', ' + dmy(m.getDate().toISOString()) + ')։\n\n' +
+        'Չի հասել՝ ' + who.join(', ') + '։ Ստուգեք հասցեն կամ զանգահարեք։\n\n' + (m.getPlainBody() || '').slice(0, 1200));
+    });
+  });
+}
 
 /* ---------- helpers ---------- */
 function fmt(n) { return String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
@@ -125,9 +146,10 @@ function brandWrap(inner) {
 function accFirstNames(tp) {
   return String(tp.accountantName || '').split(/[,;]/).map(function (x) { return x.trim().split(/\s+/)[0]; }).filter(String).join(' և ');
 }
-function sendWithThread(to, subject, text, html, attachments) {
+function sendWithThread(to, subject, text, html, attachments, bcc) {
   to = String(to || '').split(/[\s,;]+/).filter(String).join(',');   // several addresses, any separator
-  var d = GmailApp.createDraft(to, subject, text, { htmlBody: brandWrap(html), attachments: attachments, name: SENDER_NAME });
+  var o = { htmlBody: brandWrap(html), attachments: attachments, name: SENDER_NAME }; if (bcc) o.bcc = bcc;
+  var d = GmailApp.createDraft(to, subject, text, o);
   var m = d.send();
   return m.getThread().getId();
 }
@@ -178,6 +200,7 @@ function watch() {
   try { checkReplies(cfg); } catch (e) { Logger.log('checkReplies: ' + e); }
   try { checkAccountantReplies(cfg); } catch (e) { Logger.log('accountant replies: ' + e); }
   try { followUps(cfg); } catch (e) { Logger.log('followUps: ' + e); }
+  try { checkBounces(cfg); } catch (e) { Logger.log('bounces: ' + e); }
   try { importRequests(cfg); } catch (e) { Logger.log('requests: ' + e); }
   try { importFromGmail(cfg); } catch (e) { Logger.log('import: ' + e); }
   try { monthEnd(cfg); } catch (e) { Logger.log('monthEnd: ' + e); notifyMe('ArmEquipment — սխալ ամսվա վերջի նամակում', String(e)); }
@@ -264,14 +287,15 @@ function sendToAccountant(client, ym, cfg, why) {
   var subject = client + ' — ' + monthHy(ym) + ' — հաշիվներ դուրս գրելու համար';
   var text = greet + '\n\n' + intro + '\n\n' + tb.text + '\n' + ask + '\n\n' + sign;
   var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#14284b"><p>' + greet + '</p><p>' + intro + '</p>' + tb.html + '<p>' + ask + '</p><p>' + esc(sign).replace(/\n/g, '<br>') + '</p></div>';
-  var accThread = sendWithThread(tp.accountantEmail, subject, text, html, invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }));
+  var accThread = sendWithThread(tp.accountantEmail, subject, text, html, invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }), ownerTo(cfg));
   rpc('bot_set_status', { ids: invs.map(function (v) { return v.id; }), new_status: 'accountant' });
   var nowIso = new Date().toISOString();
   P.setProperty('ARUN_' + accThread, String(new Date().getTime()));
   rpc('bot_run', { p: { client: client, month: ym, status: 'sent_to_accountant', invoice_count: invs.length, total: tb.total, accountant_thread_id: accThread,
     accountant_sent_at: nowIso, accountant_last_at: nowIso, accountant_followups: 0, log: 'Ուղարկվեց հաշվապահին (' + tp.accountantEmail + ')' + (why ? '. ' + why.split('\n')[0] : '') } });
-  notifyMe('Ուղարկվեց հաշվապահին — ' + client + ' ' + monthHy(ym) + ' — ' + fmt(tb.total) + ' դր.',
-    (why ? why + '\n\n' : '') + invs.length + ' հաշիվ ուղարկվեց ' + (tp.accountantName || '') + ' <' + tp.accountantEmail + '>-ին։\n\n' + tb.text +
+  notifyOwner(cfg, '✅ Ուղարկվեց հաշվապահին — ' + client + ' ' + monthHy(ym) + ' — ' + fmt(tb.total) + ' դր.',
+    (why ? why + '\n\n' : '') + Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm') + ' (Երևան) · ' + invs.length + ' հաշիվ ուղարկվեց ' + (tp.accountantName || '') + ' <' + tp.accountantEmail + '>-ին։' +
+    (ownerTo(cfg) ? ' Նույն նամակի պատճենը (Bcc) կա ձեր փոստում։' : '') + '\n\n' + tb.text +
     '\nՀաստատված հաշիվները կպահվեն համակարգչի պանակում, երբ բացեք կայքը Chrome-ով։');
 }
 
@@ -414,11 +438,13 @@ function sendCorrectionToAccountant(run, nums, cfg, who) {
              tb.text + '\nՇնորհակալություն,\n' + (tp.signer || 'Արմեն Սարգսյան') + '\nArmEquipment · Berry Line ՍՊԸ';
   var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#14284b">' + esc(text.split('\n\n' + tb.text)[0]).replace(/\n/g, '<br>') + tb.html +
              '<p>Շնորհակալություն,<br>' + esc(tp.signer || 'Արմեն Սարգսյան') + '<br>ArmEquipment · Berry Line ՍՊԸ</p></div>';
-  var opts = { htmlBody: brandWrap(html), name: SENDER_NAME, attachments: invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }) };
+  var opts = { htmlBody: brandWrap(html), name: SENDER_NAME, attachments: invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }) }; if (ownerTo(cfg)) opts.bcc = ownerTo(cfg);
   var th = run.accountant_thread_id && GmailApp.getThreadById(run.accountant_thread_id);
   if (th) th.reply(text, opts);
   else GmailApp.sendEmail(tp.accountantEmail, 'Ուղղված հաշիվներ — ' + run.client + ' — ' + monthHy(run.month), text, opts);
   rpc('bot_run', { p: { client: run.client, month: run.month, log: 'Ուղղված հաշիվներ (' + nums.map(function (n) { return '#' + n; }).join(', ') + ') ուղարկվեցին հաշվապահին' } });
+  notifyOwner(cfg, '✅ Ուղղված հաշիվներ ուղարկվեցին հաշվապահին — ' + run.client + ' ' + monthHy(run.month), Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm') + ' (Երևան) · ' +
+    nums.map(function (n) { return '#' + n; }).join(', ') + ' → ' + (tp.accountantName || '') + ' <' + tp.accountantEmail + '>' + (ownerTo(cfg) ? '։ Պատճենը (Bcc) կա ձեր փոստում։' : '։') + '\n\n' + tb.text);
   return true;
 }
 
@@ -552,7 +578,9 @@ function followUp(who, client, ym, cfg, force, run) {
     text = bodyHy + '\n\n' + tb.text + '\n' + sign;
     html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#14284b"><p>' + esc(bodyHy).replace(/\n/g, '<br>') + '</p>' + tb.html + '<p>' + esc(sign).replace(/\n/g, '<br>') + '</p></div>';
   }
-  GmailApp.sendEmail(to, subject, text, { htmlBody: brandWrap(html), name: SENDER_NAME, attachments: invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }) });
+  var fo = { htmlBody: brandWrap(html), name: SENDER_NAME, attachments: invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }) }; if (!mgr && ownerTo(cfg)) fo.bcc = ownerTo(cfg);
+  GmailApp.sendEmail(to, subject, text, fo);
+  if (!mgr) notifyOwner(cfg, '✅ Հիշեցում ուղարկվեց հաշվապահին — ' + client + ' ' + monthHy(ym), Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm') + ' (Երևան) · հիշեցում #' + (n + 1) + ' → ' + to);
   var f = {}; f.client = client; f.month = ym; f[who + '_followups'] = n + 1; f[who + '_last_at'] = new Date().toISOString();
   f.log = 'Հիշեցում #' + (n + 1) + ' ուղարկվեց ' + (mgr ? 'ղեկավարին' : 'հաշվապահին') + ' (' + to + ')';
   rpc('bot_run', { p: f });
