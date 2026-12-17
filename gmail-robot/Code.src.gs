@@ -166,7 +166,7 @@ function sendQueue() {
         var p = m.subject.split(':');               // manager:Hilton:2026-10  /  accountant:Hilton:2026-10
         var cfg = rpc('bot_settings');
         if (p[0] === 'manager') sendToManager(p[1], p[2], cfg);
-        else if (p[0] === 'accountant') sendToAccountant(p[1], p[2], cfg, '');
+        else if (p[0] === 'accountant') sendToAccountant(p[1], p[2], cfg, '', p[3] === 'again');
         else if (p[0] === 'followup_manager') followUp('manager', p[1], p[2], cfg, true);
         else if (p[0] === 'followup_accountant') followUp('accountant', p[1], p[2], cfg, true);
         else if (p[0] === 'correction') {                 // correction:Hilton:2026-10:001,002 — only these, in the accountant's thread
@@ -273,7 +273,7 @@ function sendToManager(client, ym, cfg) {
   P.setProperty('RUN_' + threadId, String(new Date().getTime()));
 }
 
-function sendToAccountant(client, ym, cfg, why) {
+function sendToAccountant(client, ym, cfg, why, again) {
   var tp = cfg.tpl || {};
   if (!tp.accountantEmail) throw new Error('accountant email is empty');
   var invs = (rpc('bot_invoices', { p: { client: client, month: ym } }) || []).filter(function (v) { return v.status !== 'draft'; });
@@ -285,7 +285,8 @@ function sendToAccountant(client, ym, cfg, why) {
   var intro = 'Կից ուղարկում եմ ' + client + '-ի ' + monthHy(ym) + ' ամսվա հաշիվները՝ ' + invs.length + ' հաշիվ, ընդհանուր՝ ' + fmt(tb.total) + ' դր.։ Հաշիվները հաստատված են հյուրանոցի կողմից։';
   var ask = 'Խնդրում եմ դուրս գրել հաշիվները։';
   var sign = 'Շնորհակալություն,\n' + (tp.signer || 'Արմեն Սարգսյան') + '\nArmEquipment · Berry Line ՍՊԸ';
-  var subject = client + ' — ' + monthHy(ym) + ' — հաշիվներ դուրս գրելու համար';
+  /* Armen 2026-12-17: a month sent again (the portal asked and the owner confirmed) says so in the subject, so the accountant does not issue it twice */
+  var subject = (again ? 'ԿՐԿԻՆ — ' : '') + client + ' — ' + monthHy(ym) + ' — հաշիվներ դուրս գրելու համար';
   var text = greet + '\n\n' + intro + '\n\n' + tb.text + '\n' + ask + '\n\n' + sign;
   var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#14284b"><p>' + greet + '</p><p>' + intro + '</p>' + tb.html + '<p>' + ask + '</p><p>' + esc(sign).replace(/\n/g, '<br>') + '</p></div>';
   var accThread = sendWithThread(tp.accountantEmail, subject, text, html, invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }), ownerTo(cfg));

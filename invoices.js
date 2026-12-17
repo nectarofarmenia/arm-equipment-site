@@ -682,7 +682,14 @@ document.addEventListener("click",async e=>{
   if(b.id==="dirConnect"){await connectDir();return}
   if(b.id==="dirAllow"){await ensureDir();render();await syncDir();return}
   if(b.id==="iSaveDir"){await saveFile(readInv(),false);return}
-  if(b.dataset.wf){const {error}=await sb.from("outbox").insert({kind:"workflow",to_addr:"-",subject:b.dataset.wf});if(error)return toast(t("errGeneric"));toast(it("queued"));await refresh();return}
+  if(b.id==="wfAgainNo"){const q=document.getElementById("wfAgainQ");if(q)q.remove();return}
+  if(b.dataset.wf){ /* Armen 2026-12-17: a month already sent to the accountant is not sent again by mistake — ask first; a confirmed resend gets «ԿՐԿԻՆ» in the subject */
+    const wp=b.dataset.wf.split(":"),again=b.dataset.wfOk==="1";
+    if(wp[0]==="accountant"&&!again){const r0=(IS.runs||[]).find(x=>x.client===wp[1]&&x.month===wp[2]);
+      if(r0&&r0.accountant_sent_at){const old=document.getElementById("wfAgainQ");if(old)old.remove();const d=document.createElement("div");d.id="wfAgainQ";d.className="msg err row";d.setAttribute("role","alert");d.style.marginTop="8px";
+        d.innerHTML=`${lang==="en"?"This month was already sent to the accountant on":"Այս ամիսը արդեն ուղարկվել է հաշվապահին"} <b>${esc(dshort(r0.accountant_sent_at))}</b>${lang==="en"?". Send it again? The subject will start with «AGAIN».":"։ Կրկի՞ն ուղարկել. նամակի վերնագիրը կսկսվի «ԿՐԿԻՆ»-ով։"} <button type="button" class="btn sm danger" data-wf="${esc(b.dataset.wf)}" data-wf-ok="1">${lang==="en"?"Yes, send again":"Այո, կրկին ուղարկել"}</button><button type="button" class="btn sm" id="wfAgainNo">${it("no")}</button>`;
+        (b.closest(".row")||b.parentElement).insertAdjacentElement("afterend",d);d.querySelector("[data-wf-ok]").focus();return}}
+    const {error}=await sb.from("outbox").insert({kind:"workflow",to_addr:"-",subject:b.dataset.wf+(again?":again":"")});if(error)return toast(t("errGeneric"));toast(it("queued"));await refresh();return}
   if(b.dataset.send){await sendInv(b.dataset.send);return}
   if(b.id==="mPrev"||b.id==="mNext"){IS.mailYm=ymAdd(IS.mailYm||todayIso.slice(0,7),b.id==="mNext"?1:-1);render();return}
   if(b.dataset.mym){IS.mailYm=b.dataset.mym;render();scrollTo(0,0);return}
