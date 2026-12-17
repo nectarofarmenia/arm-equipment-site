@@ -293,6 +293,7 @@ async function sendInv(kind){const v=readInv();v.lines=v.lines.filter(l=>l.name|
   if(error)return toast(t("errGeneric"));toast(it("queued"));IS.edit=null;const m=monthOf(v);IS.client=v.client;IS.iyear=m?+m.slice(0,4):null;await refresh();openInvoice(IS.inv.find(x=>x.id===v.id)||v)}
 
 /* ----- correspondence: one month, step by step ----- */
+const LL=(hy,en)=>lang==="en"?en:hy;
 const ymAdd=(ym,d)=>{const x=new Date(+ym.slice(0,4),+ym.slice(5,7)-1+d,1);return x.getFullYear()+"-"+pad(x.getMonth()+1)};
 const daysSince=x=>x?Math.floor((Date.now()-new Date(x))/864e5):0;
 const dd2=d=>pad(d.getDate())+"."+pad(d.getMonth()+1)+"."+d.getFullYear();
@@ -343,9 +344,13 @@ function vMail(){
   const block=badN?`<span class="muted">⛔ ${lang==="en"?"Fix the incomplete invoices first":"Նախ ուղղիր կիսատ հաշիվները"}</span>`:"";
   h+=stepRow(4,it("st4"),s4?"ok":(q("accountant")?"wait":""),s4?`${esc(dshort(r.accountant_sent_at))} → ${esc(tp.accountantEmail||"")}`:(q("accountant")?it("wfQ"):it("notYet")),
     block||(s4?wf("accountant","↻ "+(lang==="en"?"Send all again":"Կրկին ուղարկել բոլորը")):(s2?wf("accountant","✉ "+it("sendNow"),mc&&mc.ready?"pri":""):"")));
-  if(s4&&!badN){const ch=v=>v.updated_at&&new Date(v.updated_at)>new Date(r.accountant_sent_at);
-    h+=stepRow("↻",lang==="en"?"Only corrected invoices → accountant":"Միայն ուղղված հաշիվները՝ հաշվապահին","",`<span class="muted">${lang==="en"?"Same email thread. Ticked: changed after the last email.":"Նույն նամակաշղթայով։ Նշված են վերջին նամակից հետո փոխվածները։"}</span><div class="row" style="flex-wrap:wrap;gap:12px;margin-top:8px">${list.map(v=>`<label style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;width:auto;margin:0;padding:6px 10px;border:1px solid var(--line,#d5dce7);border-radius:10px;cursor:pointer"><input type="checkbox" style="width:auto;margin:0" class="corrPick" value="${esc(v.num)}"${ch(v)?" checked":""}>#${esc(v.num)} <span class="muted num">${fmt(invTotal(v))}</span></label>`).join("")}</div>`,
-      `<button class="btn sm pri" data-wfcorr="${esc(c)}:${ym}">✉ ${lang==="en"?"Send selected":"Ուղարկել ընտրվածները"}</button>`)}
+  /* Armen 2026-12-17: pick exactly which invoices go to the accountant (a missed one, an added one, a corrected one) — not the whole month.
+     Ticked by default: not sent to her yet, or changed after the last email to her. */
+  if(list.length&&!badN){const sentAt=s4&&r.accountant_sent_at,ch=v=>sentAt&&v.updated_at&&new Date(v.updated_at)>new Date(sentAt),was=v=>v.status==="accountant";
+    const pre=v=>s4&&(!was(v)||ch(v));
+    const tag=v=>was(v)?(ch(v)?`<span class="pill ist-manager" style="font-size:.72rem">${LL("փոխված","changed")}</span>`:`<span class="pill ist-accountant" style="font-size:.72rem">✓ ${LL("ուղարկված","sent")}</span>`):`<span class="pill ist-draft" style="font-size:.72rem">${LL("չուղարկված","not sent")}</span>`;
+    h+=stepRow("☑",LL("Ընտրված հաշիվները՝ հաշվապահին","Selected invoices → accountant"),"",`<span class="muted">${LL("Նշեք միայն այն հաշիվները, որոնք պետք է դուրս գրվեն (օր.՝ բաց թողնված կամ ավելացված հաշիվ)։ Կուղարկվեն միայն նշվածները, ոչ թե ամբողջ ամիսը"+(s4?", նույն նամակաշղթայով։ Ինքնաշխատ նշված են դեռ չուղարկվածները և վերջին նամակից հետո փոխվածները։":"։"),"Tick only the invoices that must be issued (e.g. a missed or an added one). Only the ticked ones are sent, not the whole month"+(s4?", in the same email thread. Ticked for you: not sent yet or changed after the last email.":"."))}</span><fieldset class="row" style="flex-wrap:wrap;gap:12px;margin-top:8px;border:0;padding:0"><legend style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${LL("Հաշիվներ","Invoices")}</legend>${list.map(v=>`<label style="display:inline-flex;flex-direction:row;gap:6px;align-items:center;width:auto;margin:0;padding:6px 10px;border:1px solid var(--line,#d5dce7);border-radius:10px;cursor:pointer"><input type="checkbox" style="width:auto;margin:0" class="corrPick" value="${esc(v.num)}" data-tot="${invTotal(v)}"${pre(v)?" checked":""}>#${esc(v.num)} <span class="muted num">${fmt(invTotal(v))}</span> ${tag(v)}</label>`).join("")}</fieldset><div id="corrQ"></div>`,
+      `<button class="btn sm pri" data-wfcorr="${esc(c)}:${ym}">✉ ${LL("Ուղարկել նշվածները","Send ticked")}</button>`)}
   h+=stepRow(5,it("st5"),s5?"ok":(s4?"wait":""),
     s5?`${esc(dshort(r.accountant_reply_at))}${r.accountant_reply_text?`<details><summary class="muted" style="cursor:pointer">${esc(r.accountant_reply_text.slice(0,90))}</summary><pre class="pre">${esc(r.accountant_reply_text)}</pre></details>`:""}`
       :(s4?`${it("waitDays")}: <b>${daysSince(r.accountant_last_at||r.accountant_sent_at)}</b> · ${it("fups")}: ${aFup}/${fm}${aFup<fm?" · "+nextF(r.accountant_last_at||r.accountant_sent_at,aFup):""}`:"—"),
@@ -700,7 +705,12 @@ document.addEventListener("click",async e=>{
     const ids=IS.inv.filter(v=>cl(v)===c&&monthOf(v)===ym&&["manager","accountant","approved"].includes(v.status)).map(v=>v.id);
     if(ids.length){const {error:e1}=await sb.from("invoices").update({status:"draft",updated_at:new Date().toISOString()}).in("id",ids);if(e1)return toast(t("errGeneric"))}
     const {error}=await sb.from("approval_runs").delete().eq("id",r.id);if(error)return toast(t("errGeneric"));toast(t("saved"));await refresh();return}
-  if(b.dataset.wfcorr){const nums=[...document.querySelectorAll(".corrPick:checked")].map(x=>x.value);if(!nums.length)return toast(lang==="en"?"Pick at least one invoice":"Նշիր գոնե մեկ հաշիվ");
+  if(b.id==="corrNo"){const q=document.getElementById("corrQ");if(q)q.innerHTML="";return}
+  if(b.dataset.wfcorr){const pk=[...document.querySelectorAll(".corrPick:checked")],nums=pk.map(x=>x.value);if(!nums.length)return toast(lang==="en"?"Pick at least one invoice":"Նշիր գոնե մեկ հաշիվ");
+    /* confirm first: exactly which invoices and the total (Armen: accuracy of the accounts matters most) */
+    if(b.dataset.ok!=="1"){const tot=pk.reduce((a,x)=>a+(+x.dataset.tot||0),0),q=document.getElementById("corrQ");
+      q.innerHTML=`<div class="msg row" role="alert" style="margin-top:8px">${LL("Հաշվապահին կուղարկվեն միայն","Only these go to the accountant:")} <b>#${nums.map(esc).join(", #")}</b> · ${LL("ընդամենը","total")} <b class="num">${fmt(tot)}</b> ${t("amd")}։ ${LL("Ուղարկե՞լ","Send?")} <button type="button" class="btn sm pri" data-wfcorr="${esc(b.dataset.wfcorr)}" data-ok="1">${LL("Այո, ուղարկել","Yes, send")}</button><button type="button" class="btn sm" id="corrNo">${it("no")}</button></div>`;
+      q.querySelector("[data-ok]").focus();return}
     b.disabled=true;const {error}=await sb.from("outbox").insert({kind:"workflow",to_addr:"-",subject:"correction:"+b.dataset.wfcorr+":"+nums.join(",")});
     if(error){b.disabled=false;return toast(t("errGeneric"))}toast(it("queued")+" · #"+nums.join(", #"));await refresh();return}
   if(b.dataset.mrepair){b.disabled=true;await repairMonth();return}

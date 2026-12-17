@@ -436,16 +436,26 @@ function sendCorrectionToAccountant(run, nums, cfg, who) {
   if (!invs.length) return false;
   guardInvs(invs, 'հաշվապահին', run.client, run.month);
   var tb = invoiceTable(invs, 'hy'), first = accFirstNames(tp);
-  var text = 'Բարև Ձեզ' + (first ? ', ' + first : '') + ',\n\n' + (who === 'self' ? 'Նախորդ նամակում ' + monthHy(run.month) + ' ամսվա հետևյալ հաշիվներում որոշ տողեր թերի էին (առանց անվանման)։' : 'Հյուրանոցը ուղղումներ է արել ' + monthHy(run.month) + ' ամսվա հետևյալ հաշիվներում։') + ' Կից ուղարկում եմ ուղղված տարբերակը. խնդրում եմ դուրս գրել սրանցով (նախորդ տարբերակների փոխարեն)։\n\n' +
+  /* Armen 2026-12-17: the owner ticks exactly which invoices go (a missed / added one, or a corrected one). Invoices that never went
+     to the accountant are «new — issue only these»; ones she already got are «corrected — issue with these instead». */
+  var fresh = invs.filter(function (v) { return v.status !== 'accountant'; }), fixd = invs.filter(function (v) { return v.status === 'accountant'; });
+  var hs = function (a) { return a.map(function (v) { return '#' + v.num; }).join(', '); };
+  var intro = who === 'self'
+    ? (fresh.length ? monthHy(run.month) + ' ամսվա հետևյալ հաշիվները (' + hs(fresh) + ') նախորդ նամակում չէին։ Կից ուղարկում եմ դրանք. խնդրում եմ դուրս գրել միայն սրանք (նախկինում ուղարկված հաշիվները կրկին դուրս գրել պետք չէ)։' : '') +
+      (fixd.length ? (fresh.length ? '\n\n' : '') + monthHy(run.month) + ' ամսվա հետևյալ հաշիվներում (' + hs(fixd) + ') ուղղումներ կան։ Կից ուղարկում եմ ուղղված տարբերակը. խնդրում եմ դուրս գրել սրանցով (նախորդ տարբերակների փոխարեն)։' : '')
+    : 'Հյուրանոցը ուղղումներ է արել ' + monthHy(run.month) + ' ամսվա հետևյալ հաշիվներում։ Կից ուղարկում եմ ուղղված տարբերակը. խնդրում եմ դուրս գրել սրանցով (նախորդ տարբերակների փոխարեն)։';
+  var text = 'Բարև Ձեզ' + (first ? ', ' + first : '') + ',\n\n' + intro + '\n\n' +
              tb.text + '\nՇնորհակալություն,\n' + (tp.signer || 'Արմեն Սարգսյան') + '\nArmEquipment · Berry Line ՍՊԸ';
   var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#14284b">' + esc(text.split('\n\n' + tb.text)[0]).replace(/\n/g, '<br>') + tb.html +
              '<p>Շնորհակալություն,<br>' + esc(tp.signer || 'Արմեն Սարգսյան') + '<br>ArmEquipment · Berry Line ՍՊԸ</p></div>';
   var opts = { htmlBody: brandWrap(html), name: SENDER_NAME, attachments: invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }) }; if (ownerTo(cfg)) opts.bcc = ownerTo(cfg);
   var th = run.accountant_thread_id && GmailApp.getThreadById(run.accountant_thread_id);
   if (th) th.reply(text, opts);
-  else GmailApp.sendEmail(tp.accountantEmail, 'Ուղղված հաշիվներ — ' + run.client + ' — ' + monthHy(run.month), text, opts);
-  rpc('bot_run', { p: { client: run.client, month: run.month, log: 'Ուղղված հաշիվներ (' + nums.map(function (n) { return '#' + n; }).join(', ') + ') ուղարկվեցին հաշվապահին' } });
-  notifyOwner(cfg, '✅ Ուղղված հաշիվներ ուղարկվեցին հաշվապահին — ' + run.client + ' ' + monthHy(run.month), Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm') + ' (Երևան) · ' +
+  else GmailApp.sendEmail(tp.accountantEmail, (fresh.length && !fixd.length ? 'Լրացուցիչ հաշիվներ' : 'Ուղղված հաշիվներ') + ' — ' + run.client + ' — ' + monthHy(run.month) + ' — դուրս գրելու համար', text, opts);
+  if (fresh.length) rpc('bot_set_status', { ids: fresh.map(function (v) { return v.id; }), new_status: 'accountant' });
+  var what = fresh.length && !fixd.length ? 'Լրացուցիչ' : fixd.length && !fresh.length ? 'Ուղղված' : 'Լրացուցիչ և ուղղված';
+  rpc('bot_run', { p: { client: run.client, month: run.month, log: what + ' հաշիվներ (' + nums.map(function (n) { return '#' + n; }).join(', ') + ') ուղարկվեցին հաշվապահին' } });
+  notifyOwner(cfg, '✅ ' + what + ' հաշիվներ ուղարկվեցին հաշվապահին — ' + run.client + ' ' + monthHy(run.month), Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm') + ' (Երևան) · ' +
     nums.map(function (n) { return '#' + n; }).join(', ') + ' → ' + (tp.accountantName || '') + ' <' + tp.accountantEmail + '>' + (ownerTo(cfg) ? '։ Պատճենը (Bcc) կա ձեր փոստում։' : '։') + '\n\n' + tb.text);
   return true;
 }
