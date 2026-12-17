@@ -198,6 +198,7 @@ function sendQueue() {
 function watch() {
   var cfg = rpc('bot_settings');
   try { checkReplies(cfg); } catch (e) { Logger.log('checkReplies: ' + e); }
+  try { checkDoneMonths(cfg); } catch (e) { Logger.log('done months: ' + e); }
   try { checkAccountantReplies(cfg); } catch (e) { Logger.log('accountant replies: ' + e); }
   try { followUps(cfg); } catch (e) { Logger.log('followUps: ' + e); }
   try { checkBounces(cfg); } catch (e) { Logger.log('bounces: ' + e); }
@@ -516,6 +517,24 @@ function parseCorrections(text, invs, equipment) {
 }
 
 /* the accountant's reply → the month is done */
+/* The manager writes again in the thread of a month that is already «done» (2026-12-17: «issue one more invoice»): such a thread is
+   no longer in cfg.runs, so nobody would be told. Only a notice — no invoice is changed and nothing is sent to anyone else. */
+function checkDoneMonths(cfg) {
+  var mgr = String((cfg.tpl || {}).managerEmail || '').toLowerCase().trim(); if (!mgr) return;
+  var live = (cfg.runs || []).map(function (r) { return r.thread_id; });
+  GmailApp.search('newer_than:3d from:' + mgr + ' subject:"invoices for your review and approval"', 0, 20).forEach(function (th) {
+    if (live.indexOf(th.getId()) >= 0) return;               // handled by checkReplies
+    th.getMessages().forEach(function (m) {
+      if (String(m.getFrom()).toLowerCase().indexOf(mgr) < 0 || m.getDate().getTime() < new Date().getTime() - 3 * 864e5) return;
+      var key = 'DONE_' + m.getId(); if (P.getProperty(key)) return;
+      P.setProperty(key, '1');
+      if (isAutoReply(m)) return;
+      notifyMe('Ղեկավարը գրել է արդեն փակված ամսվա մասին — ' + String(th.getFirstMessageSubject() || '').replace(/^ArmEquipment — | invoices for your.*$/g, ''),
+        'Հաշիվներում ոչինչ չեմ փոխել և հաշվապահին ոչինչ չեմ ուղարկել։ Նոր հաշիվը կամ ուղղումը արեք կայքում։\n\nՆամակը՝\n' + replyText(m));
+    });
+  });
+}
+
 function checkAccountantReplies(cfg) {
   var me = myEmail(), tp = cfg.tpl || {};
   (cfg.runs || []).forEach(function (run) {
@@ -640,12 +659,12 @@ function parseRequest(subject, body, sentDate, equipment, lastPrices) {
   var priceOf = {}; (equipment || []).forEach(function (e) { if (e.price != null) priceOf[e.code] = e.price; });
   var monRe = new RegExp('(?:' + MONTH_WORDS.map(function (w) { return w.join('|'); }).join('|') + ')[\\wա-ֆа-я]*\\.?\\s*\\d{1,2}(?:\\s*[-–]\\s*\\d{1,2})?|\\d{1,2}(?:\\s*[-–]\\s*\\d{1,2})?\\s+(?:' + MONTH_WORDS.map(function (w) { return w.join('|'); }).join('|') + ')[\\wա-ֆа-я]*', 'ig');
   var dated = false;
-  var segs = String(body || '').split(/\r?\n|;|,(?!\d)|\s+and\s+|\s+և\s+/i), lines = [], seen = {};
+  var segs = String(body || '').split(/\r?\n|;|,(?!\d)|\s+and\s+|\s+և\s+/i), lines = [], seen = {}, unknown = [];
   segs.forEach(function (seg) {
     var s = seg.trim(); if (!s || s.length > 220) return;
     var it = null;
     for (var i = 0; i < REQ_ITEMS.length; i++) if (REQ_ITEMS[i].re.test(s)) { it = REQ_ITEMS[i]; break; }
-    if (!it) return;
+    if (!it) { if (/(?:amd|դր\.?)\s*\d|\d[\d .,]*\d{3}(?!\d)/i.test(s) && /[a-zա-ֆа-я]{3}/i.test(s) && !/total|ընդամենը|итого|tel\b|mob\b|հեռ|\+\d/i.test(s)) unknown.push(s.slice(0, 90)); return; }
     var price = null, pm = s.match(/(?:amd|դր\.?|dram|драм)\s*([\d][\d\s.,]*\d|\d)/i) || s.match(/([\d][\d\s.,]*\d|\d)\s*(?:amd|դր|dram|драм)/i);
     if (pm) price = toInt(pm[1]);
     var hasDate = monRe.test(s) || /\b\d{1,2}\.\d{1,2}\b/.test(s); monRe.lastIndex = 0;
@@ -666,7 +685,7 @@ function parseRequest(subject, body, sentDate, equipment, lastPrices) {
     if (k > 1 && !dated) { l.qty *= k; l.name += ' (×' + k + ' օր)'; }
     delete l.dated;
   });
-  return { lines: lines, dates: d };
+  return { lines: lines, dates: d, unknown: unknown };
 }
 
 function importRequests(cfg) {
@@ -701,9 +720,10 @@ function importRequests(cfg) {
       start_date: d ? d.start : Utilities.formatDate(sd, TZ, 'yyyy-MM-dd'), end_date: d ? d.end : Utilities.formatDate(sd, TZ, 'yyyy-MM-dd'),
       month: d ? d.month : Utilities.formatDate(sd, TZ, 'yyyy-MM'), lines: best.r.lines,
       note: 'Ավտոմատ՝ պատվերի նամակից, չստուգված։ «' + subject + '», ' + from + ', ' + Utilities.formatDate(sd, TZ, 'dd.MM.yyyy') +
-            (best.r.lines.some(function (l) { return !l.price; }) ? '։ Ուշադրություն՝ որոշ տողերի գինը հայտնի չէ։' : '') };
+            (best.r.lines.some(function (l) { return !l.price; }) ? '։ Ուշադրություն՝ որոշ տողերի գինը հայտնի չէ։' : '') +
+            (best.r.unknown.length ? '։ ❗ Չավելացված տողեր՝ ' + best.r.unknown.join('; ') : '') };
     var res = rpc('bot_add_request', { p: p });
-    if (/^(added|updated)/.test(res)) added.push((/^added/.test(res) ? 'Նոր' : 'Թարմացված') + ' #' + res.split(':')[1] + ' — ' + dmy(p.start_date) + ' — ' + fmt(invTotal(p)) + ' դր. — «' + subject + '»');
+    if (/^(added|updated)/.test(res)) added.push((/^added/.test(res) ? 'Նոր' : 'Թարմացված') + ' #' + res.split(':')[1] + ' — ' + dmy(p.start_date) + ' — ' + fmt(invTotal(p)) + ' դր. — «' + subject + '»' + (best.r.unknown.length ? '\n   ❗ Այս տողերը չեմ ճանաչել, ավելացրեք ձեռքով՝ ' + best.r.unknown.join('; ') : ''));
   });
   if (added.length) notifyMe('Հաշվի սևագրեր պատվերի նամակներից (' + added.length + ')',
     added.join('\n') + '\n\nՍտուգեք և պահպանեք կայքում (Նամակագրություն կամ Հաշիվներ)՝ https://www.arm-equipment.com/portal');
@@ -763,6 +783,7 @@ function importFromGmail(cfg) {
     var ok = true, me = myEmail();
     th.getMessages().forEach(function (msg) {
       var fromMe = String(msg.getFrom()).toLowerCase().indexOf(me) >= 0;
+      if (fromMe && OWN_PACKAGE_RE.test(String(msg.getSubject() || ''))) return;   // our own package, never an import
       msg.getAttachments().forEach(function (a) {
         var name = a.getName();
         if (!/\.(docx|xlsx)$/i.test(name) || !/invoice|հաշիվ/i.test(name) || /invoice\s*0+\s*-/i.test(name)) return;
@@ -779,6 +800,11 @@ function importFromGmail(cfg) {
     if (ok) th.addLabel(label);
   });
 }
+
+/* our own month packages (to the manager / to the accountant). When the accountant answers, the month becomes «done» and leaves
+   cfg.runs, so the importer used to read the ORIGINAL files of the package again: the cancelled November #003 came back to the
+   portal and false «changed invoice» alerts were sent (2026-12-17). */
+var OWN_PACKAGE_RE = /invoices for your review and approval|հաշիվներ դուրս գրելու համար|^(re:\s*)*Ուղղված հաշիվներ/i;
 
 /* .xlsx made by this system (read back from its hidden id column) or an older-style .docx */
 function readAttachment(a, sentDate, people, clients) {

@@ -42,6 +42,7 @@ header .in{display:flex;align-items:center;gap:10px;padding-block:12px}
 .hbtn{font:600 .85rem var(--f-body);color:#f3efe3;background:transparent;border:1px solid rgba(243,239,227,.35);border-radius:9px;padding:7px 12px;cursor:pointer}
 .who{font-size:.82rem;color:#c7cfdf;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:560px){.who{display:none}}
+@media (max-width:340px){header .in{gap:6px}.lang{flex:none}.lang button{padding:6px 6px}header .brand{min-width:0;gap:6px}header .word{font-size:.8rem;letter-spacing:0}}
 nav.tabs{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:0 2px;border-top:1px solid rgba(243,239,227,.12);padding:2px 0}
 nav.tabs button{flex:0 0 auto;font:500 .92rem var(--f-body);background:transparent;color:#aab5ca;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer}
 @media (max-width:1100px){nav.tabs button{padding:8px 9px;font-size:.86rem}}@media (max-width:600px){nav.tabs button{padding:7px 7px;font-size:.8rem}}
@@ -293,6 +294,7 @@ nav.tabs .navarr button:disabled{color:rgba(143,182,255,.3);border-color:rgba(14
 .acard .link{align-self:center}
 @media (max-width:860px){.auth{grid-template-columns:1fr;margin-top:14px;gap:16px}.ahero{min-height:0;padding:26px 22px}.aorb{position:absolute;width:96px;height:96px;top:22px;right:22px;margin:0}.aorb i{inset:24px}.aorb i svg{width:24px;height:24px}
   .atitle{font-size:1.35rem;padding-right:96px}.afeat{grid-template-columns:1fr}.acard{order:-1}}
+@media (max-width:360px){.ahero .aorb{width:60px;height:60px;top:14px;right:14px}.ahero .aorb i{inset:13px}.ahero .aorb i svg{width:18px;height:18px}.ahero .atitle{font-size:1.2rem}}
 
 /* ===== home dashboard ===== */
 .hhero{position:relative;overflow:hidden;border-radius:24px;padding:26px 30px;margin:0 0 16px;border:1px solid var(--line);display:flex;align-items:center;gap:20px;color:#fff;
@@ -520,7 +522,7 @@ function vNew(){
    <label class="full">${t("notes")}<textarea id="oN" rows="3"></textarea></label></div>
    <div class="eqsec"><h2>${t("equipment")}</h2><div class="eq">`;
   h+=eq.map(e=>{const q=S.cart[e.id]||0;return `<div class="eqr"><div><div class="nm">${esc(nm(e))}</div><div class="pr">${e.price==null?t("onRequest"):`<span class="num">${fmt(e.price)}</span> ${t("amd")} · ${t("perUnit")}`}</div></div>
-    <div class="step"><button type="button" data-dec="${e.id}" aria-label="−">−</button><input type="number" min="0" step="1" inputmode="numeric" data-q="${e.id}" value="${q}" aria-label="${esc(nm(e))}"><button type="button" data-inc="${e.id}" aria-label="+">+</button></div>
+    <div class="step"><button type="button" data-dec="${e.id}" aria-label="${esc(nm(e))} — ${lang==="en"?"decrease":"պակասեցնել"}">−</button><input type="number" min="0" step="1" inputmode="numeric" data-q="${e.id}" value="${q}" aria-label="${esc(nm(e))}"><button type="button" data-inc="${e.id}" aria-label="${esc(nm(e))} — ${lang==="en"?"increase":"ավելացնել"}">+</button></div>
     <div class="lt num" id="lt${e.id}">${q&&e.price!=null?fmt(e.price*q)+" "+t("amd"):q?"—":""}</div></div>`}).join("");
   const {sum,unp}=cartTotal();
   h+=`</div>${msgHtml()}<div class="totalbar"><div><div class="s">${t("estTotal")}</div><div class="t num" id="tot">${fmt(sum)} ${t("amd")}</div><div class="s" id="unp" ${unp?"":"hidden"}>${t("unpricedNote")}</div></div><span class="sp" style="flex:1"></span><button class="btn pri">${t("submit")}</button></div></div></form>`;

@@ -49,6 +49,11 @@ a{color:inherit}
 .lang button[aria-pressed="true"]{background:var(--gold);color:var(--navy)}
 .cta{font:600 .92rem var(--f-body);background:var(--gold);color:var(--navy);border:0;border-radius:10px;padding:10px 16px;text-decoration:none;white-space:nowrap;cursor:pointer}
 @media (max-width:560px){.top .cta{display:none}}
+/* phones: brand + Sign in + ՀԱՅ/ENG must fit (ENG was pushed off-screen at ≤412px) */
+.skip{position:fixed;left:12px;top:-80px;z-index:100;background:var(--gold);color:#0a1440;padding:12px 18px;border-radius:10px;font-weight:700;text-decoration:none}.skip:focus{top:calc(env(safe-area-inset-top,0px) + 10px)}
+@media (max-width:440px){.lang{flex:none}.top .in{gap:8px}.brand{gap:6px;min-width:0}.brand svg{width:34px;height:30px}.word{font-size:.84rem;letter-spacing:.02em}.top .ghost{padding:6px 9px!important;font-size:.8rem!important}.lang button{padding:6px 9px}}
+@media (max-width:374px){.top .in{gap:6px}.lang button{padding:6px 8px}}
+@media (max-width:340px){.top .in{gap:5px}.word{font-size:.72rem;letter-spacing:0}.brand svg{width:28px;height:25px}.lang button{padding:6px 7px}}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .brand{cursor:pointer;border-radius:8px;transition:opacity .15s}
@@ -206,21 +211,22 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
 <body>
 
 
+<a class="skip" href="#main"><span class="hy">Անցնել հիմնական բովանդակությանը</span><span class="en">Skip to main content</span></a>
 <header class="top"><div class="in">
-  <button class="navbtn" id="backBtn" hidden aria-label="Հետ / Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></button>
-  <a class="brand" href="#top" id="homeLink" aria-label="ArmEquipment — Գլխավոր էջ / Home">
+  <button class="navbtn" id="backBtn" hidden data-hy="Հետ" data-en="Back" aria-label="Հետ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></button>
+  <a class="brand" href="#top" id="homeLink" data-hy="ArmEquipment — Գլխավոր էջ" data-en="ArmEquipment — Home" aria-label="ArmEquipment — Գլխավոր էջ">
     <svg width="44" height="38" viewBox="0 0 140 120" aria-hidden="true"><path d="M20 60 L70 26 L120 60 Z" fill="#c9a24a" stroke="#c9a24a" stroke-width="6" stroke-linejoin="round"/><rect x="32" y="12" width="76" height="80" rx="5" fill="#fdfaf1"/><rect x="62" y="18" width="16" height="26" rx="8" fill="#14284b"/><path d="M56 36 A14 14 0 0 0 84 36" fill="none" stroke="#14284b" stroke-width="4" stroke-linecap="round"/><path d="M70 50 L70 58 M62 58 L78 58" stroke="#14284b" stroke-width="4" stroke-linecap="round"/><path d="M18 60 L70 94 L122 60 L122 102 Q122 110 114 110 L26 110 Q18 110 18 102 Z" fill="#c9a24a"/><path d="M18 60 L70 94 L122 60" fill="none" stroke="#14284b" stroke-width="3" stroke-linejoin="round"/></svg>
     <span class="word"><b>ARM</b>EQUIPMENT</span>
   </a>
   <span class="sp"></span>
   <a class="ghost" href="/portal.html" style="padding:7px 12px;font-size:.85rem;white-space:nowrap"><span class="hy">Մուտք</span><span class="en">Sign in</span></a>
-  <div class="lang" role="group" aria-label="Language"><button id="lhy" aria-pressed="true">ՀԱՅ</button><button id="len" aria-pressed="false">ENG</button></div>
+  <div class="lang" role="group" data-hy="Լեզու" data-en="Language" aria-label="Լեզու"><button id="lhy" aria-pressed="true">ՀԱՅ</button><button id="len" aria-pressed="false">ENG</button></div>
   <button class="cta" data-open><span class="hy">Հարցում</span><span class="en">Request a quote</span></button>
 </div></header>
 
 <div class="hero" id="top"><svg class="map" viewBox="20 0 1240 1260" aria-hidden="true"><path id="amPath" stroke-width="2" d="M40 95 L130 70 L235 70 L305 35 L380 45 L440 40 L545 35 L560 22 L620 15 L660 50 L700 95 L760 105 L800 150 L830 215 L850 245 L800 300 L770 330 L800 340 L850 380 L900 420 L950 480 L990 530 L1000 580 L960 640 L930 660 L870 660 L910 720 L950 790 L1000 840 L1060 860 L1130 880 L1220 900 L1190 960 L1220 1000 L1240 1060 L1205 1110 L1220 1200 L1212 1238 L1100 1180 L1060 1120 L1000 1050 L990 1000 L940 950 L900 890 L860 880 L800 915 L760 890 L700 860 L660 800 L640 760 L600 800 L530 800 L470 770 L420 730 L390 680 L360 650 L300 640 L230 630 L140 620 L100 600 L95 560 L85 520 L85 480 L60 430 L55 400 L80 370 L65 300 L55 250 L50 200 L35 150 Z"/><use href="#amPath" transform="translate(640 630) scale(.86) translate(-640 -630)" stroke-width="1.2" opacity=".7"/><use href="#amPath" transform="translate(640 630) scale(.72) translate(-640 -630)" stroke-width="1" opacity=".45"/><use href="#amPath" transform="translate(640 630) scale(.58) translate(-640 -630)" stroke-width="1" opacity=".3"/></svg><div class="in">
   <div>
-    <div class="eyebrow"><span class="flag" role="img" aria-label="Հայաստանի դրոշ"></span><span class="hy">Միայն Հայաստանում · 2013 թվականից</span><span class="en">Armenia only · Since 2013</span></div>
+    <div class="eyebrow"><span class="flag" role="img" data-hy="Հայաստանի դրոշ" data-en="Flag of Armenia" aria-label="Հայաստանի դրոշ"></span><span class="hy">Միայն Հայաստանում · 2013 թվականից</span><span class="en">Armenia only · Since 2013</span></div>
     <h1><span class="hy">Սինխրոն թարգմանության և ձայնային տեխնիկայի վարձույթ Հայաստանում</span><span class="en">Simultaneous interpretation and sound equipment hire in Armenia</span></h1>
     <p><span class="hy">2013 թվականից կազմակերպում ենք մինչև 1000 մասնակցով կոնֆերանսներ, մեծ համերգային ծրագրեր, հյուրանոցային միջոցառումներ և Zoom կոնֆերանսներ։ Պատմեք ձեր միջոցառման մասին, և մենք կառաջարկենք համապատասխան տեխնիկան ու գինը։</span><span class="en">Since 2013 we have run conferences of up to 1,000 guests, large concert programmes, hotel events and Zoom conferences. Tell us about your event and we will propose the right equipment and price.</span></p>
     <div class="actions"><button class="cta" data-open><span class="hy">Ուղարկել հարցում</span><span class="en">Send a request</span></button><a class="ghost" href="#equipment"><span class="hy">Տեսնել տեխնիկան</span><span class="en">See the equipment</span></a></div>
@@ -243,7 +249,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
   </div>
 </div></div>
 
-<main class="in">
+<main class="in" id="main" tabindex="-1">
   <section id="services">
     <h2><span class="hy">Որտեղ ենք աշխատում</span><span class="en">Where we work</span></h2>
     <p class="lead"><span class="hy">Աշխատում ենք Հայաստանի ողջ տարածքում։ Տրամադրում ենք այն տեխնիկան, որ մասնակիցները լսեն խոսողին իրենց լեզվով, իսկ դահլիճում ամեն ինչ լավ լսելի և տեսանելի լինի։</span><span class="en">We work across Armenia, providing the equipment that lets every guest hear the speaker in their own language, and keeps the room clearly heard and seen.</span></p>
@@ -302,11 +308,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
 </main>
 <footer><div class="in"><span>© 2026 ArmEquipment · <span class="hy">Berry Line ՍՊԸ · Հայաստան · 2013 թվականից</span><span class="en">Berry Line LLC · Armenia · since 2013</span></span></div></footer>
 
-<button class="totop off" id="toTop" aria-label="Վերև / Back to top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19 V5 M5 12 L12 5 L19 12"/></svg></button>
+<button class="totop off" id="toTop" data-hy="Վերև" data-en="Back to top" aria-label="Վերև"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19 V5 M5 12 L12 5 L19 12"/></svg></button>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <div class="dlg">
-    <div class="dlg-head"><h2 id="dlgTitle"><span class="hy">Հարցում միջոցառման համար</span><span class="en">Event request</span></h2><button class="x" id="close" aria-label="Փակել">×</button></div>
+    <div class="dlg-head"><h2 id="dlgTitle"><span class="hy">Հարցում միջոցառման համար</span><span class="en">Event request</span></h2><button class="x" id="close" data-hy="Փակել" data-en="Close" aria-label="Փակել">×</button></div>
     <form id="form" class="dlg-body" novalidate>
       <fieldset><legend><span class="hy">Ձեր տվյալները</span><span class="en">Your details</span></legend>
         <div class="fg">
@@ -395,9 +401,9 @@ const t=(hy,en)=>`<span class="hy">${hy}</span><span class="en">${en}</span>`;
 
 $("#grid").innerHTML=EQ.map(e=>`<article class="item"><div class="pic"><svg viewBox="0 0 160 120" aria-hidden="true">${e.svg}</svg></div><div class="body"><h3>${t(e.hy,e.en)}</h3><span class="sub">${e.sub}</span><button class="ask" data-open="${e.id}">${t("Ներառել հարցման մեջ","Add to request")}</button></div></article>`).join("");
 $("#layouts").innerHTML=LAYOUTS.map(l=>`<button type="button" class="lay" data-lay="${l.id}" aria-pressed="false"><svg viewBox="0 0 64 44" aria-hidden="true">${l.svg}</svg>${t(l.hy,l.en)}</button>`).join("");
-$("#eq").innerHTML=EQ.map(e=>`<div class="eqrow"><span class="n">${t(e.hy,e.en)}</span><div class="step"><button type="button" data-dec="${e.id}" aria-label="−">−</button><input id="q_${e.id}" type="number" min="0" step="1" inputmode="numeric" value="0" aria-label="${esc(e.hy)}"><button type="button" data-inc="${e.id}" aria-label="+">+</button></div></div>`).join("");
+$("#eq").innerHTML=EQ.map(e=>`<div class="eqrow"><span class="n">${t(e.hy,e.en)}</span><div class="step"><button type="button" data-dec="${e.id}" data-hy="${esc(e.hy)} — պակասեցնել" data-en="${esc(e.en)} — decrease" aria-label="${esc(e.hy)} — պակասեցնել">−</button><input id="q_${e.id}" type="number" min="0" step="1" inputmode="numeric" value="0" data-hy="${esc(e.hy)}" data-en="${esc(e.en)}" aria-label="${esc(e.hy)}"><button type="button" data-inc="${e.id}" data-hy="${esc(e.hy)} — ավելացնել" data-en="${esc(e.en)} — increase" aria-label="${esc(e.hy)} — ավելացնել">+</button></div></div>`).join("");
 
-function setLang(l){root.lang=l;$("#lhy").setAttribute("aria-pressed",l==="hy");$("#len").setAttribute("aria-pressed",l==="en");try{localStorage.setItem("ae-lang",l)}catch(e){}}
+function setLang(l){root.lang=l;document.querySelectorAll("[data-hy][data-en]").forEach(e=>e.setAttribute("aria-label",e.dataset[l]));$("#lhy").setAttribute("aria-pressed",l==="hy");$("#len").setAttribute("aria-pressed",l==="en");try{localStorage.setItem("ae-lang",l)}catch(e){}}
 let saved=null;try{saved=localStorage.getItem("ae-lang")}catch(e){}
 setLang(saved==="en"?"en":"hy");
 $("#lhy").onclick=()=>setLang("hy");$("#len").onclick=()=>setLang("en");
@@ -422,6 +428,7 @@ document.addEventListener("click",e=>{
   const id=a.getAttribute("href").slice(1);const el=id&&document.getElementById(id);if(!el)return;
   e.preventDefault();
   if(a.id==="homeLink"){navStack.length=0;try{dlg.open&&closeDlg()}catch(_){}goY(0);syncBack();return}
+  if(a.classList.contains("skip")){el.focus({preventScroll:true});goY(el.getBoundingClientRect().top+window.scrollY-68);return}
   navStack.push(window.scrollY);syncBack();
   goY(el.getBoundingClientRect().top+window.scrollY-68);
 });
