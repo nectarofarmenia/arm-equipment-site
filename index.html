@@ -211,7 +211,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
 <body>
 
 
-<a class="skip" href="#main"><span class="hy">Անցնել հիմնական բովանդակությանը</span><span class="en">Skip to main content</span></a>
+<a class="skip nofa-skip" href="#main"><span class="hy">Անցնել հիմնական բովանդակությանը</span><span class="en">Skip to main content</span></a>
 <header class="top"><div class="in">
   <button class="navbtn" id="backBtn" hidden data-hy="Հետ" data-en="Back" aria-label="Հետ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg></button>
   <a class="brand" href="#top" id="homeLink" data-hy="ArmEquipment — Գլխավոր էջ" data-en="ArmEquipment — Home" aria-label="ArmEquipment — Գլխավոր էջ">
@@ -306,7 +306,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
     </div>
   </section>
 </main>
-<footer><div class="in"><span>© 2026 ArmEquipment · <span class="hy">Berry Line ՍՊԸ · Հայաստան · 2013 թվականից</span><span class="en">Berry Line LLC · Armenia · since 2013</span></span></div></footer>
+<footer><div class="in"><span>© 2026 ArmEquipment · <span class="hy">Berry Line ՍՊԸ · Հայաստան · 2013 թվականից</span><span class="en">Berry Line LLC · Armenia · since 2013</span></span> · <a class="nofa-a11y-fl" href="/accessibility"><span class="hy">Հասանելիություն</span><span class="en">Accessibility</span></a></div></footer>
 
 <button class="totop off" id="toTop" data-hy="Վերև" data-en="Back to top" aria-label="Վերև"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19 V5 M5 12 L12 5 L19 12"/></svg></button>
 
@@ -369,6 +369,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
   </div>
 </dialog>
 
+<script>window.NOFA_A11Y={keepLang:true,stmt:"/accessibility",footer:false};</script>
+<script src="/a11y.js?v=2" defer></script>
 <script src="config.js"></script>
 <script>
 const EQ=[
