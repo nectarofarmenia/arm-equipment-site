@@ -675,7 +675,7 @@ function parseRequest(subject, body, sentDate, equipment, lastPrices) {
     var s = seg.trim(); if (!s || s.length > 220) return;
     var it = null;
     for (var i = 0; i < REQ_ITEMS.length; i++) if (REQ_ITEMS[i].re.test(s)) { it = REQ_ITEMS[i]; break; }
-    if (!it) { if (/(?:amd|դր\.?)\s*\d|\d[\d .,]*\d{3}(?!\d)/i.test(s) && /[a-zա-ֆа-я]{3}/i.test(s) && !/total|ընդամենը|итого|tel\b|mob\b|հեռ|\+\d/i.test(s)) unknown.push(s.slice(0, 90)); return; }
+    if (!it) { if (/(?:amd|դր\.?)\s*\d|\d[\d .,]*\d{3}(?!\d)/i.test(s) && /[a-zա-ֆа-я]{3}/i.test(s) && !/total|ընդամենը|итого|tel\b|mob\b|հեռ|\+\d/i.test(s) && !/^\W*(date|time|hall|venue|room|ամսաթիվ|ժամ|սրահ|дата|время|зал)\s*:/i.test(s)) unknown.push(s.slice(0, 90)); return; }
     var price = null, pm = s.match(/(?:amd|դր\.?|dram|драм)\s*([\d][\d\s.,]*\d|\d)/i) || s.match(/([\d][\d\s.,]*\d|\d)\s*(?:amd|դր|dram|драм)/i);
     if (pm) price = toInt(pm[1]);
     var hasDate = monRe.test(s) || /\b\d{1,2}\.\d{1,2}\b/.test(s); monRe.lastIndex = 0;
@@ -716,15 +716,28 @@ function importRequests(cfg) {
       return f.indexOf(me) < 0 && domains.some(function (d) { return f.indexOf(d.toLowerCase()) >= 0; });
     });
     if (!ext.length || ext[ext.length - 1].getDate().getTime() <= lastSeen) return;
-    var subject = th.getFirstMessageSubject() || '', best = null;
-    for (var i = ext.length - 1; i >= 0; i--) {
+    var subject = th.getFirstMessageSubject() || '', best = null, merged = 0;
+    // Every email of the thread, oldest first: a later email («change the table microphones to 19») changes only the
+    // items it names — the other lines of the first order stay (bug 2026-12-22: #013 Parigi lost its Sound system 30 000).
+    for (var i = 0; i < ext.length; i++) {
       var body = replyText(ext[i]);
       if (!REQ_HINT.test(subject + ' ' + body)) continue;
       var r = parseRequest(subject, body, ext[i].getDate(), cfg.equipment, cfg.lastPrices);
-      if (r.lines.length) { best = { r: r, msg: ext[i] }; break; }
+      if (!r.lines.length) continue;
+      if (!best) { best = { r: r, msg: ext[i] }; continue; }
+      merged++;
+      r.lines.forEach(function (l) {
+        var base = function (n) { return String(n).replace(/\s*\(×\d+ օր\)$/, ''); };
+        var j = best.r.lines.map(function (x) { return base(x.name); }).indexOf(base(l.name));
+        if (j >= 0) best.r.lines[j] = { name: l.name, price: l.price || best.r.lines[j].price, qty: l.qty }; else best.r.lines.push(l);
+      });
+      best.r.unknown = best.r.unknown.concat(r.unknown);
+      if (r.dates) best.r.dates = r.dates;
+      best.msg = ext[i];
     }
     P.setProperty(key, String(ext[ext.length - 1].getDate().getTime()));
     if (!best) return;
+    if (merged) best.r.unknown.push('նամակաշարում ' + (merged + 1) + ' պատվերի նամակ կա, փոփոխությունները միացրել եմ առաջինին — ստուգեք');
     var d = best.r.dates, sd = best.msg.getDate();
     var from = String(best.msg.getFrom()).replace(/<.*>/, '').replace(/"/g, '').trim();
     var p = { thread_id: th.getId(), client: clientOf(from + ' ' + best.msg.getFrom(), cfg.clients || []) === 'Այլ' ? (tp.workflowClient || 'Hilton') : clientOf(from + ' ' + best.msg.getFrom(), cfg.clients || []),
