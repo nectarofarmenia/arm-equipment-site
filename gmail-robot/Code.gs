@@ -670,12 +670,14 @@ function parseRequest(subject, body, sentDate, equipment, lastPrices) {
   var priceOf = {}; (equipment || []).forEach(function (e) { if (e.price != null) priceOf[e.code] = e.price; });
   var monRe = new RegExp('(?:' + MONTH_WORDS.map(function (w) { return w.join('|'); }).join('|') + ')[\\wա-ֆа-я]*\\.?\\s*\\d{1,2}(?:\\s*[-–]\\s*\\d{1,2})?|\\d{1,2}(?:\\s*[-–]\\s*\\d{1,2})?\\s+(?:' + MONTH_WORDS.map(function (w) { return w.join('|'); }).join('|') + ')[\\wա-ֆа-я]*', 'ig');
   var dated = false;
+  // 2026-12-23: signature images «[cid:…]», links and the Hilton disclaimer are not order lines (false «❗ չեմ ճանաչել» on #014/#015)
+  body = String(body || '').replace(/\[cid:[^\]]*\]/gi, ' ').replace(/<?https?:\/\/[^\s>]*>?/gi, ' ');
   var segs = String(body || '').split(/\r?\n|;|,(?!\d)|\s+and\s+|\s+և\s+/i), lines = [], seen = {}, unknown = [];
   segs.forEach(function (seg) {
     var s = seg.trim(); if (!s || s.length > 220) return;
     var it = null;
     for (var i = 0; i < REQ_ITEMS.length; i++) if (REQ_ITEMS[i].re.test(s)) { it = REQ_ITEMS[i]; break; }
-    if (!it) { if (/(?:amd|դր\.?)\s*\d|\d[\d .,]*\d{3}(?!\d)/i.test(s) && /[a-zա-ֆа-я]{3}/i.test(s) && !/total|ընդամենը|итого|tel\b|mob\b|հեռ|\+\d/i.test(s) && !/^\W*(date|time|hall|venue|room|ամսաթիվ|ժամ|սրահ|дата|время|зал)\s*:/i.test(s)) unknown.push(s.slice(0, 90)); return; }
+    if (!it) { if (/(?:amd|դր\.?)\s*\d|\d[\d .,]*\d{3}(?!\d)/i.test(s) && /[a-zա-ֆа-я]{3}/i.test(s) && !/total|ընդամենը|итого|tel\b|mob\b|հեռ|\+\d|copyright|liability|confidential|disclaimer|transmission/i.test(s) && !/^\W*(date|time|hall|venue|room|ամսաթիվ|ժամ|սրահ|дата|время|зал)\s*:/i.test(s)) unknown.push(s.slice(0, 90)); return; }
     var price = null, pm = s.match(/(?:amd|դր\.?|dram|драм)\s*([\d][\d\s.,]*\d|\d)/i) || s.match(/([\d][\d\s.,]*\d|\d)\s*(?:amd|դր|dram|драм)/i);
     if (pm) price = toInt(pm[1]);
     var hasDate = monRe.test(s) || /\b\d{1,2}\.\d{1,2}\b/.test(s); monRe.lastIndex = 0;
