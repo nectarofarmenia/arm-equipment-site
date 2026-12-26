@@ -449,9 +449,12 @@ function sendCorrectionToAccountant(run, nums, cfg, who) {
   var html = '<div style="font-family:Arial,sans-serif;font-size:14px;color:#14284b">' + esc(text.split('\n\n' + tb.text)[0]).replace(/\n/g, '<br>') + tb.html +
              '<p>Շնորհակալություն,<br>' + esc(tp.signer || 'Արմեն Սարգսյան') + '<br>ArmEquipment · Berry Line ՍՊԸ</p></div>';
   var opts = { htmlBody: brandWrap(html), name: SENDER_NAME, attachments: invs.map(function (v) { return invoiceBlob(v, tp, cfg.equipment); }) }; if (ownerTo(cfg)) opts.bcc = ownerTo(cfg);
-  var th = run.accountant_thread_id && GmailApp.getThreadById(run.accountant_thread_id);
-  if (th) th.reply(text, opts);
-  else GmailApp.sendEmail(tp.accountantEmail, (fresh.length && !fixd.length ? 'Լրացուցիչ հաշիվներ' : 'Ուղղված հաշիվներ') + ' — ' + run.client + ' — ' + monthHy(run.month) + ' — դուրս գրելու համար', text, opts);
+  /* Armen 2026-12-26 «տարբերակ Ա»: th.reply() answered the LAST sender = ourselves, so corrections never reached the accountant
+     (10.11, 12.12). Now always addressed to the accountant explicitly; in her month thread the subject is «Re: <that subject>». */
+  var th = null; try { th = run.accountant_thread_id && GmailApp.getThreadById(run.accountant_thread_id); } catch (e) { th = null; }
+  var subj = th ? 'Re: ' + String(th.getFirstMessageSubject() || '').replace(/^\s*(re|fwd?)\s*:\s*/i, '')
+                : (fresh.length && !fixd.length ? 'Լրացուցիչ հաշիվներ' : 'Ուղղված հաշիվներ') + ' — ' + run.client + ' — ' + monthHy(run.month) + ' — դուրս գրելու համար';
+  GmailApp.sendEmail(tp.accountantEmail, subj, text, opts);
   if (fresh.length) rpc('bot_set_status', { ids: fresh.map(function (v) { return v.id; }), new_status: 'accountant' });
   var what = fresh.length && !fixd.length ? 'Լրացուցիչ' : fixd.length && !fresh.length ? 'Ուղղված' : 'Լրացուցիչ և ուղղված';
   rpc('bot_run', { p: { client: run.client, month: run.month, log: what + ' հաշիվներ (' + nums.map(function (n) { return '#' + n; }).join(', ') + ') ուղարկվեցին հաշվապահին' } });
